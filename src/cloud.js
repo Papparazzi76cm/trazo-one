@@ -1,0 +1,26 @@
+const URL='https://ujdddpoxzckebuxwhiak.supabase.co';
+const KEY='sb_publishable_DHkTZHUcaNZ6f1qSrFccZQ_67yC6Jai';
+const tables={leads:'leads',agenda:'activities',field:'field_notes',properties:'properties'};
+export async function request(path,token,method='GET',body,extra={}){
+ const res=await fetch(URL+path,{method,headers:{apikey:KEY,...(token?{Authorization:'Bearer '+token}:{}),'Content-Type':'application/json',...extra},...(body!==undefined?{body:JSON.stringify(body)}:{})});
+ const raw=await res.text();let data;try{data=JSON.parse(raw)}catch{data=raw}
+ if(!res.ok)throw Error(data?.msg||data?.message||data?.error_description||'HTTP '+res.status);return data;
+}
+export const login=(email,password)=>request('/auth/v1/token?grant_type=password',null,'POST',{email,password});
+export const signup=(email,password)=>request('/auth/v1/signup',null,'POST',{email,password});
+export const logout=token=>request('/auth/v1/logout',token,'POST');
+export const refresh=token=>request('/auth/v1/token?grant_type=refresh_token',null,'POST',{refresh_token:token});
+export const user=token=>request('/auth/v1/user',token);
+export async function load(session){
+ const result=await Promise.all(Object.entries(tables).map(async ([key,table])=>[key,(await request('/rest/v1/'+table+'?select=*&user_id=eq.'+encodeURIComponent(session.user.id)+'&order=created_at.desc',session.access_token)).map(x=>({...x,gps:x.latitude==null?null:{latitude:x.latitude,longitude:x.longitude}}))]));
+ return Object.fromEntries(result);
+}
+export async function insert(session,key,item){
+ const row={user_id:session.user.id,title:item.title,detail:item.detail,done:false};
+ if(key==='field'&&item.gps){row.latitude=item.gps.latitude;row.longitude=item.gps.longitude}
+ return request('/rest/v1/'+tables[key],session.access_token,'POST',row,{Prefer:'return=representation'});
+}
+export async function complete(session,key,id,done){
+ const rows=await request('/rest/v1/'+tables[key]+'?id=eq.'+encodeURIComponent(id)+'&user_id=eq.'+encodeURIComponent(session.user.id),session.access_token,'PATCH',{done},{Prefer:'return=representation'});
+ if(rows.length!==1)throw Error('Registro no encontrado o sin permiso');return rows;
+}
