@@ -1,0 +1,36 @@
+{
+  "expo": {
+    "name": "TRAZO ONE",
+    "slug": "trazo-one",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "bundleIdentifier": "digital.trazo.one"
+    },
+    "android": {
+      "package": "digital.trazo.one"
+    },
+    "plugins": [
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Permitir seleccionar fotos de inmuebles",
+          "cameraPermission": "Permitir fotografiar inmuebles"
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Permitir guardar la ubicación de una oportunidad"
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Permitir grabar notas de voz"
+        }
+      ]
+    ]
+  }
+}
