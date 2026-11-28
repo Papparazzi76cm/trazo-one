@@ -2,6 +2,7 @@ import React,{useState,useEffect,useRef} from 'react';
 import {View,Text,TouchableOpacity,ScrollView,TextInput,StyleSheet,Alert,Image,SafeAreaView,StatusBar,Platform} from 'react-native';
 import * as cloud from './src/cloud';
 import SmartInput from './src/SmartInput';
+import Profile from './src/Profile';
 const quickTitles={leads:[],agenda:['Llamada de seguimiento','Visita a inmueble','Reunión con propietario','Firma de contrato','Prospección'],field:['Cartel de venta','Cartel de alquiler','Terreno','Edificio','Posible captación'],properties:['Casa','Apartamento','Terreno','Local comercial','Oficina','Depósito']};
 const quickDetails={leads:['Busca comprar','Busca alquilar','Propietario vendedor','Propietario arrendador','Inversor','Pendiente de contactar'],agenda:['Hoy','Mañana','Esta semana','Confirmar con cliente','Pendiente de confirmación'],field:['Contactar propietario','Investigar precio','Solicitar información','Volver a visitar'],properties:['En venta','En alquiler','A estrenar','Segunda mano','Pendiente de valoración']};
 import * as ImagePicker from 'expo-image-picker';
@@ -39,7 +40,8 @@ export default function App(){
  {tab==='Cartera'&&<>{input('properties','Nuevo inmueble','Dirección, precio y características')}{list('properties')}</>}
  {tab==='Chats'&&<><View style={s.hero}><Text style={s.cardTitle}>WhatsApp AI</Text><Text style={s.muted}>Sin conexión a Meta. Los modos son una configuración de demostración y no envían mensajes.</Text></View>{['Manual','Copiloto','Autónomo'].map(m=><TouchableOpacity key={m} style={s.card} onPress={()=>setMode(m)}><Text style={s.cardTitle}>{mode===m?'● ':'○ '}{m}</Text></TouchableOpacity>)}</>}
  {tab==='Estudio'&&<>{[['Marketing Studio','Flyers, fichas y marca personal'],['Photo Studio AI','Corrección de imágenes inmobiliarias'],['Video Studio AI','Reels y recorridos'],['Market Intelligence','Comparativas e informes']].map(([t,d])=><View key={t} style={s.card}><Text style={s.cardTitle}>{t}</Text><Text style={s.muted}>{d} · Próximamente</Text></View>)}</>}
- {tab==='Más'&&<>{['Clientes','Cuaderno de campo','Cartera'].map(t=><View key={t}>{card(t,'Abrir módulo',()=>go(t))}</View>)}<View style={s.card}><Text style={s.cardTitle}>Cuenta profesional · v0.2</Text><Text style={s.muted}>{session.user.email}</Text>{button('Cerrar sesión',signout)}</View></>}
+ {tab==='Perfil profesional'&&<Profile key={session.user.id} session={session}/>}
+ {tab==='Más'&&<>{['Perfil profesional','Clientes','Cuaderno de campo','Cartera'].map(t=><View key={t}>{card(t,'Abrir módulo',()=>go(t))}</View>)}<View style={s.card}><Text style={s.cardTitle}>Cuenta profesional · v0.2</Text><Text style={s.muted}>{session.user.email}</Text>{button('Cerrar sesión',signout)}</View></>}
  </>}
  </ScrollView><View style={s.nav}>{tabs.map(t=><TouchableOpacity key={t} onPress={()=>go(t)} style={s.navItem}><Text style={{color:tab===t?'#ff3046':'#a1a1aa',fontWeight:'700',fontSize:12}}>{t}</Text></TouchableOpacity>)}</View></SafeAreaView>
 }
