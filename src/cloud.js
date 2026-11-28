@@ -24,3 +24,15 @@ export async function complete(session,key,id,done){
  const rows=await request('/rest/v1/'+tables[key]+'?id=eq.'+encodeURIComponent(id)+'&user_id=eq.'+encodeURIComponent(session.user.id),session.access_token,'PATCH',{done},{Prefer:'return=representation'});
  if(rows.length!==1)throw Error('Registro no encontrado o sin permiso');return rows;
 }
+
+export async function getProfile(session){
+ const rows=await request('/rest/v1/profiles?select=display_name,brand_name,brand_color,phone&user_id=eq.'+encodeURIComponent(session.user.id),session.access_token);
+ return rows[0]||null;
+}
+export async function saveProfile(session,profile){
+ const row={user_id:session.user.id,display_name:profile.display_name.trim(),brand_name:profile.brand_name.trim(),brand_color:profile.brand_color,phone:profile.phone.trim()};
+ if(!row.display_name)throw Error('Indica tu nombre profesional');
+ const rows=await request('/rest/v1/profiles?on_conflict=user_id',session.access_token,'POST',row,{Prefer:'resolution=merge-duplicates,return=representation'});
+ if(rows.length!==1)throw Error('No se pudo confirmar el guardado del perfil');
+ return rows[0];
+}
