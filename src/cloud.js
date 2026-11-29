@@ -26,11 +26,18 @@ export async function complete(session,key,id,done){
 }
 
 export async function getProfile(session){
- const rows=await request('/rest/v1/profiles?select=display_name,brand_name,brand_color,phone&user_id=eq.'+encodeURIComponent(session.user.id),session.access_token);
+ const rows=await request('/rest/v1/profiles?select=display_name,brand_name,brand_color,brand_secondary,brand_tertiary,brand_aux1,brand_aux2,phone&user_id=eq.'+encodeURIComponent(session.user.id),session.access_token);
  return rows[0]||null;
 }
 export async function saveProfile(session,profile){
  const row={user_id:session.user.id,display_name:profile.display_name.trim(),brand_name:profile.brand_name.trim(),brand_color:profile.brand_color,phone:profile.phone.trim()};
+ for(const key of ['brand_color','brand_secondary','brand_tertiary','brand_aux1','brand_aux2']){
+  const value=profile[key];
+  if(key.startsWith('brand_aux')&&value==null){row[key]=null;continue}
+  const hex='#'+String(value||'').trim().replace(/^#/,'').toUpperCase();
+  if(!/^#[0-9A-F]{6}$/.test(hex))throw Error('Introduce un código hexadecimal válido de seis dígitos para cada color');
+  row[key]=hex;
+ }
  if(!row.display_name)throw Error('Indica tu nombre profesional');
  const rows=await request('/rest/v1/profiles?on_conflict=user_id',session.access_token,'POST',row,{Prefer:'resolution=merge-duplicates,return=representation'});
  if(rows.length!==1)throw Error('No se pudo confirmar el guardado del perfil');
