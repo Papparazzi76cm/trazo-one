@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    {
+      "source": "/card/:slug",
+      "destination": "/api/ecard?slug=:slug"
+    }
+  ]
+}
