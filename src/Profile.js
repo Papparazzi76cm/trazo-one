@@ -3,6 +3,7 @@ import {View,Text,TextInput,TouchableOpacity,StyleSheet,Image,Platform} from 're
 import SmartInput from './SmartInput';
 import SignaturePad from './SignaturePad';
 import BusinessCard from './BusinessCard';
+import ECardPanel from './ECardPanel';
 import * as ImagePicker from 'expo-image-picker';
 import * as cloud from './cloud';
 const empty={display_name:'',brand_name:'',brand_color:'#DF1732',brand_secondary:'#151515',brand_tertiary:'#FFFFFF',brand_aux1:null,brand_aux2:null,phone:'',job_title:'',business_email:'',website:'',signature_text:'',photo_path:null,logo_path:null,signature_strokes:[]};
@@ -19,6 +20,7 @@ export default function Profile({session}){
  return <View style={s.card}>
  <Text style={s.heading}>Mi tarjeta de presentación</Text>
  <BusinessCard profile={profile} photo={assets.photo?.uri||urls.photo} logo={assets.logo?.uri||urls.logo}/>
+ <ECardPanel session={session} profile={profile}/>
  <Text style={s.label}>Nombre profesional</Text><SmartInput session={session} placeholder="Nombre y apellidos" value={profile.display_name} onChangeText={change('display_name')}/>
  <Text style={s.label}>Marca o inmobiliaria</Text><SmartInput session={session} placeholder="Marca comercial" value={profile.brand_name} onChangeText={change('brand_name')} options={['Agente independiente','RE/MAX','Century 21','Keller Williams']}/>
  <Text style={s.label}>Teléfono comercial</Text><SmartInput session={session} placeholder="+595..." value={profile.phone} onChangeText={change('phone')}/>
