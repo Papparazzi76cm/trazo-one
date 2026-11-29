@@ -26,7 +26,7 @@ export async function complete(session,key,id,done){
 }
 
 export async function getProfile(session){
- const rows=await request('/rest/v1/profiles?select=display_name,brand_name,brand_color,brand_secondary,brand_tertiary,brand_aux1,brand_aux2,phone&user_id=eq.'+encodeURIComponent(session.user.id),session.access_token);
+ const rows=await request('/rest/v1/profiles?select=display_name,brand_name,brand_color,brand_secondary,brand_tertiary,brand_aux1,brand_aux2,phone,job_title,business_email,website,signature_text,photo_path,logo_path,signature_strokes&user_id=eq.'+encodeURIComponent(session.user.id),session.access_token);
  return rows[0]||null;
 }
 export async function saveProfile(session,profile){
@@ -38,8 +38,30 @@ export async function saveProfile(session,profile){
   if(!/^#[0-9A-F]{6}$/.test(hex))throw Error('Introduce un código hexadecimal válido de seis dígitos para cada color');
   row[key]=hex;
  }
+ for(const k of ['job_title','business_email','website','signature_text'])row[k]=(profile[k]||'').trim();
+ for(const k of ['photo_path','logo_path']){const v=profile[k]||null;if(v&&!v.startsWith(session.user.id+'/'))throw Error('Ruta de imagen inválida');row[k]=v}
+ row.signature_strokes=profile.signature_strokes||null;
  if(!row.display_name)throw Error('Indica tu nombre profesional');
  const rows=await request('/rest/v1/profiles?on_conflict=user_id',session.access_token,'POST',row,{Prefer:'resolution=merge-duplicates,return=representation'});
  if(rows.length!==1)throw Error('No se pudo confirmar el guardado del perfil');
  return rows[0];
+}
+
+export async function uploadBrandImage(session,kind,asset){
+ if(!['photo','logo'].includes(kind))throw Error('Tipo inválido');
+ const mime=asset.mimeType||'image/jpeg';
+ const ext={'image/jpeg':'jpg','image/png':'png','image/webp':'webp'}[mime];
+ if(!ext)throw Error('Selecciona una imagen JPG, PNG o WebP');
+ const bytes=await (await fetch(asset.uri)).arrayBuffer();
+ if(bytes.byteLength>10*1024*1024)throw Error('La imagen supera 10 MB');
+ const path=session.user.id+'/brand/'+kind+'-'+Date.now()+'-'+Math.random().toString(36).slice(2)+'.'+ext;
+ const res=await fetch(URL+'/storage/v1/object/one-media/'+path,{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+session.access_token,'Content-Type':mime},body:bytes});
+ if(!res.ok)throw Error('No se pudo subir la imagen: '+res.status);
+ return path;
+}
+export async function brandImageUrl(session,path){
+ if(!path)return null;
+ if(!path.startsWith(session.user.id+'/'))throw Error('Ruta inválida');
+ const result=await request('/storage/v1/object/sign/one-media/'+path,session.access_token,'POST',{expiresIn:3600});
+ return URL+'/storage/v1'+result.signedURL;
 }
