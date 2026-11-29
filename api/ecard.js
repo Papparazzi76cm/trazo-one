@@ -1,0 +1,32 @@
+const QRCode=require('qrcode');
+const BASE='https://ujdddpoxzckebuxwhiak.supabase.co',KEY='sb_publishable_DHkTZHUcaNZ6f1qSrFccZQ_67yC6Jai',ORIGIN='https://trazo-one-kappa.vercel.app';
+const esc=v=>String(v||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const hex=(v,d)=>/^#[a-f0-9]{6}$/i.test(v||'')?v:d;
+const url=v=>{try{const u=new URL(v);return ['http:','https:'].includes(u.protocol)?u.href:''}catch{return ''}};
+const img=v=>/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(v||'')?v:'';
+const phone=v=>String(v||'').replace(/[^+0-9]/g,'');
+const digits=v=>phone(v).replace(/\+/g,'');
+const rpc=async(name,body)=>{const r=await fetch(BASE+'/rest/v1/rpc/'+name,{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify(body)});if(!r.ok)throw Error('Backend unavailable');return r.json().catch(()=>null)};
+const vc=v=>String(v||'').replace(/\\/g,'\\\\').replace(/\r?\n/g,'\\n').replace(/;/g,'\\;').replace(/,/g,'\\,');
+module.exports=async(req,res)=>{
+ res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');
+ const slug=String(req.query.slug||'');if(!/^[a-z0-9][a-z0-9-]{2,59}$/.test(slug))return res.status(404).send('Tarjeta no disponible');
+ try{
+ const d=await rpc('get_public_ecard',{p_slug:slug});if(!d)return res.status(404).send('Tarjeta no disponible');
+ const link=ORIGIN+'/card/'+slug;
+ if(req.method==='POST'){const kind=req.body?.kind;if(['visit','whatsapp','phone','email','web','contact','social','share'].includes(kind))await rpc('record_ecard_event',{p_slug:slug,p_kind:kind});return res.status(204).end()}
+ if(req.method!=='GET')return res.status(405).end();
+ if(req.query.format==='vcf'){await rpc('record_ecard_event',{p_slug:slug,p_kind:'contact'});res.setHeader('Content-Type','text/vcard; charset=utf-8');res.setHeader('Content-Disposition','attachment; filename="'+slug+'.vcf"');return res.send(['BEGIN:VCARD','VERSION:3.0','FN:'+vc(d.name),'N:'+vc(d.name)+';;;;','ORG:'+vc(d.brand),'TITLE:'+vc(d.role),d.phone?'TEL;TYPE=WORK,CELL:'+vc(phone(d.phone)):'',d.email?'EMAIL;TYPE=WORK:'+vc(d.email):'',url(d.website)?'URL:'+vc(url(d.website)):'','END:VCARD'].filter(Boolean).join('\r\n')+'\r\n')}
+ if(req.query.format==='qr'){res.setHeader('Content-Type','image/svg+xml');return res.send(await QRCode.toString(link,{type:'svg',errorCorrectionLevel:'M',margin:4}))}
+ const qr=d.qr?await QRCode.toDataURL(link,{width:240,margin:4}):'';
+ const colors=Array.isArray(d.colors)?d.colors:[],p=hex(colors[0],'#DF1732'),s=hex(colors[1],'#151515'),t=hex(colors[2],'#FFFFFF');
+ const templates=['executive','minimal','modern','luxury','corporate','personal'];const theme=templates.includes(d.template)?d.template:'executive';
+ const textColor=c=>{const rgb=[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);return rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722>.179?'#101013':'#fff'};
+ const bg=['minimal','corporate','personal'].includes(theme)?t:s,fg=textColor(bg);
+ const action=(label,href,kind)=>href?'<a class="action" data-event="'+kind+'" href="'+esc(href)+'">'+esc(label)+'</a>':'';
+ const actions=[action('WhatsApp',digits(d.whatsapp)?'https://wa.me/'+digits(d.whatsapp):'','whatsapp'),action('Llamar',phone(d.phone)?'tel:'+phone(d.phone):'','phone'),action('Enviar correo',d.email&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email)?'mailto:'+d.email:'','email'),action('Visitar web',url(d.website),'web'),action('Guardar contacto','/api/ecard?slug='+slug+'&format=vcf','contact')].join('');
+ const social=['instagram','facebook','linkedin'].map(k=>action(k,url(d[k]),'social')).join('');
+ res.setHeader('Content-Type','text/html; charset=utf-8');res.setHeader('Content-Security-Policy',"default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'");
+ return res.send('<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(d.name)+' | eCard</title><meta name="robots" content="noindex"><style>*{box-sizing:border-box}body{margin:0;background:#eaeaec;font:16px system-ui;color:'+fg+';padding:24px 12px}main{max-width:460px;margin:auto;background:'+bg+';border-radius:24px;overflow:hidden;box-shadow:0 16px 45px #0002;border-top:8px solid '+p+'}header{padding:30px 24px;text-align:center}h1{font-size:30px;line-height:1.1;margin:16px 0 8px}p{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6}img.logo{max-width:150px;max-height:70px;object-fit:contain;background:'+t+';border-radius:8px;padding:5px}.portrait{width:110px;height:110px;object-fit:cover;border:3px solid '+p+';border-radius:50%;display:block;margin:15px auto}.actions{padding:0 24px 24px;display:grid;gap:10px}.action{display:block;padding:14px;text-align:center;border:1px solid '+p+';border-radius:12px;color:inherit;text-decoration:none;font-weight:650;overflow-wrap:anywhere}.action:first-child{background:'+p+';color:'+textColor(p)+'}.qr{text-align:center;padding:16px}.qr img{width:150px;max-width:100%}footer{text-align:center;padding:20px;font-size:12px;opacity:.8}.modern header{text-align:left}.modern .portrait{margin-left:0;border-radius:18px}.luxury header{font-family:Georgia,serif}.corporate .portrait{border-radius:8px}.personal .portrait{width:150px;height:150px}.minimal{border-top-width:2px;border-radius:8px}.luxury{border-radius:4px}.modern{border-radius:14px}</style><main class="'+theme+'"><header>'+(img(d.logo)?'<img class="logo" alt="Logo" src="'+esc(img(d.logo))+'">':'')+(img(d.photo)?'<img class="portrait" alt="Foto profesional" src="'+esc(img(d.photo))+'">':'')+'<h1>'+esc(d.name)+'</h1><div>'+esc(d.role)+'</div><strong>'+esc(d.brand)+'</strong><p>'+esc(d.bio)+'</p>'+(d.address?'<p>'+esc(d.address)+'</p>':'')+'</header><div class="actions">'+actions+social+'</div>'+(qr?'<div class="qr"><img alt="Código QR" src="'+qr+'"></div>':'')+'<footer>TRAZO ONE · eCard profesional</footer></main><script>const endpoint="/api/ecard?slug='+slug+'";const track=kind=>fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({kind}),keepalive:true}).catch(()=>{});track("visit");document.querySelectorAll("[data-event]").forEach(a=>a.addEventListener("click",()=>{if(a.dataset.event!=="contact")track(a.dataset.event)}));</script></html>');
+ }catch(e){return res.status(503).send('Servicio temporalmente no disponible')}
+};
