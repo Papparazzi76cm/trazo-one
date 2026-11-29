@@ -2,6 +2,7 @@ import React,{useState,useEffect} from 'react';
 import {View,Text,TextInput,TouchableOpacity,StyleSheet,Image,Platform} from 'react-native';
 import SmartInput from './SmartInput';
 import SignaturePad from './SignaturePad';
+import BusinessCard from './BusinessCard';
 import * as ImagePicker from 'expo-image-picker';
 import * as cloud from './cloud';
 const empty={display_name:'',brand_name:'',brand_color:'#DF1732',brand_secondary:'#151515',brand_tertiary:'#FFFFFF',brand_aux1:null,brand_aux2:null,phone:'',job_title:'',business_email:'',website:'',signature_text:'',photo_path:null,logo_path:null,signature_strokes:[]};
@@ -16,7 +17,8 @@ export default function Profile({session}){
  async function save(){if(saving||loading)return;setSaving(true);setMessage('');try{const next={...profile};for(const k of ['photo','logo']){if(assets[k])next[k+'_path']=await cloud.uploadBrandImage(session,k,assets[k]);}const row=await cloud.saveProfile(session,next);setAssets({});setProfile(p=>({...p,...row}));setProfile(p=>({...p,...Object.fromEntries(['brand_color','brand_secondary','brand_tertiary','brand_aux1','brand_aux2'].map(k=>[k,row[k]]))}));setMessage('Perfil guardado correctamente.')}catch(e){setMessage(e.message)}finally{setSaving(false)}}
  if(loading)return <View style={s.card}><Text style={s.label}>{message||'Cargando perfil…'}</Text>{!!message&&<TouchableOpacity onPress={()=>setRetry(v=>v+1)}><Text style={s.label}>Reintentar</Text></TouchableOpacity>}</View>;
  return <View style={s.card}>
- <View style={[s.preview,{borderTopColor:/^#[0-9a-f]{6}$/i.test(profile.brand_color)?profile.brand_color:'#444'}]}><Text style={s.heading}>{profile.display_name||'Tu nombre profesional'}</Text><Text style={s.label}>{profile.brand_name||'Tu marca inmobiliaria'}</Text><Text style={s.label}>{profile.phone||'Tu teléfono comercial'}</Text></View>
+ <Text style={s.heading}>Mi tarjeta de presentación</Text>
+ <BusinessCard profile={profile} photo={assets.photo?.uri||urls.photo} logo={assets.logo?.uri||urls.logo}/>
  <Text style={s.label}>Nombre profesional</Text><SmartInput session={session} placeholder="Nombre y apellidos" value={profile.display_name} onChangeText={change('display_name')}/>
  <Text style={s.label}>Marca o inmobiliaria</Text><SmartInput session={session} placeholder="Marca comercial" value={profile.brand_name} onChangeText={change('brand_name')} options={['Agente independiente','RE/MAX','Century 21','Keller Williams']}/>
  <Text style={s.label}>Teléfono comercial</Text><SmartInput session={session} placeholder="+595..." value={profile.phone} onChangeText={change('phone')}/>
