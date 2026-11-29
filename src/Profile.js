@@ -1,15 +1,19 @@
 import React,{useState,useEffect} from 'react';
-import {View,Text,TextInput,TouchableOpacity,StyleSheet} from 'react-native';
+import {View,Text,TextInput,TouchableOpacity,StyleSheet,Image,Platform} from 'react-native';
 import SmartInput from './SmartInput';
+import SignaturePad from './SignaturePad';
+import * as ImagePicker from 'expo-image-picker';
 import * as cloud from './cloud';
-const empty={display_name:'',brand_name:'',brand_color:'#DF1732',brand_secondary:'#151515',brand_tertiary:'#FFFFFF',brand_aux1:null,brand_aux2:null,phone:''};
+const empty={display_name:'',brand_name:'',brand_color:'#DF1732',brand_secondary:'#151515',brand_tertiary:'#FFFFFF',brand_aux1:null,brand_aux2:null,phone:'',job_title:'',business_email:'',website:'',signature_text:'',photo_path:null,logo_path:null,signature_strokes:[]};
 const colors=[['Rojo','#DF1732'],['Azul','#2459A6'],['Verde','#12805C'],['Negro','#151515'],['Dorado','#BA914E'],['Violeta','#7652AA'],['Blanco','#FFFFFF'],['Gris','#808080']];
 export default function Profile({session}){
  const [profile,setProfile]=useState(empty),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[message,setMessage]=useState('');
- const [retry,setRetry]=useState(0);
+ const [retry,setRetry]=useState(0),[assets,setAssets]=useState({}),[urls,setUrls]=useState({});
+ useEffect(()=>{let alive=true;Promise.all(['photo','logo'].map(async k=>[k,await cloud.brandImageUrl(session,profile[k+'_path'])])).then(v=>{if(alive)setUrls(Object.fromEntries(v))}).catch(e=>{if(alive)setMessage('No se pudo recuperar una imagen: '+e.message)});return()=>{alive=false}},[profile.photo_path,profile.logo_path,session.access_token]);
+ async function choose(kind,camera=false){try{if(camera&&Platform.OS!=='web'){const p=await ImagePicker.requestCameraPermissionsAsync();if(!p.granted)throw Error('Permiso de cámara necesario')}const options={mediaTypes:['images'],allowsEditing:kind==='photo',aspect:[1,1],quality:1};const result=await (camera?ImagePicker.launchCameraAsync(options):ImagePicker.launchImageLibraryAsync(options));if(!result.canceled)setAssets(a=>({...a,[kind]:result.assets[0]}))}catch(e){setMessage(e.message)}}
  useEffect(()=>{let alive=true;setLoading(true);setMessage('');cloud.getProfile(session).then(row=>{if(alive){setProfile({...empty,...Object.fromEntries(Object.entries(row||{}).filter(([k,v])=>v!=null))});setLoading(false)}}).catch(e=>{if(alive)setMessage(e.message)});return()=>{alive=false}},[session.user.id,retry]);
  const change=key=>value=>setProfile(p=>({...p,[key]:value}));
- async function save(){if(saving||loading)return;setSaving(true);setMessage('');try{const row=await cloud.saveProfile(session,profile);setProfile(p=>({...p,...Object.fromEntries(['brand_color','brand_secondary','brand_tertiary','brand_aux1','brand_aux2'].map(k=>[k,row[k]]))}));setMessage('Perfil guardado correctamente.')}catch(e){setMessage(e.message)}finally{setSaving(false)}}
+ async function save(){if(saving||loading)return;setSaving(true);setMessage('');try{const next={...profile};for(const k of ['photo','logo']){if(assets[k])next[k+'_path']=await cloud.uploadBrandImage(session,k,assets[k]);}const row=await cloud.saveProfile(session,next);setAssets({});setProfile(p=>({...p,...row}));setProfile(p=>({...p,...Object.fromEntries(['brand_color','brand_secondary','brand_tertiary','brand_aux1','brand_aux2'].map(k=>[k,row[k]]))}));setMessage('Perfil guardado correctamente.')}catch(e){setMessage(e.message)}finally{setSaving(false)}}
  if(loading)return <View style={s.card}><Text style={s.label}>{message||'Cargando perfil…'}</Text>{!!message&&<TouchableOpacity onPress={()=>setRetry(v=>v+1)}><Text style={s.label}>Reintentar</Text></TouchableOpacity>}</View>;
  return <View style={s.card}>
  <View style={[s.preview,{borderTopColor:/^#[0-9a-f]{6}$/i.test(profile.brand_color)?profile.brand_color:'#444'}]}><Text style={s.heading}>{profile.display_name||'Tu nombre profesional'}</Text><Text style={s.label}>{profile.brand_name||'Tu marca inmobiliaria'}</Text><Text style={s.label}>{profile.phone||'Tu teléfono comercial'}</Text></View>
@@ -17,6 +21,13 @@ export default function Profile({session}){
  <Text style={s.label}>Marca o inmobiliaria</Text><SmartInput placeholder="Marca comercial" value={profile.brand_name} onChangeText={change('brand_name')} options={['Agente independiente','RE/MAX','Century 21','Keller Williams']}/>
  <Text style={s.label}>Teléfono comercial</Text><SmartInput placeholder="+595..." value={profile.phone} onChangeText={change('phone')}/>
  <Text style={s.label}>Correo de acceso</Text><Text style={s.heading}>{session.user.email}</Text>
+ <Text style={s.heading}>Identidad visual</Text>
+ { [['photo','Fotografía profesional'],['logo','Logotipo corporativo']].map(([k,label])=><View key={k} style={{gap:8}}><Text style={s.label}>{label}</Text>{(assets[k]?.uri||urls[k])?<Image source={{uri:assets[k]?.uri||urls[k]}} resizeMode={k==='logo'?'contain':'cover'} style={{width:k==='logo'?'100%':130,height:130,backgroundColor:'#303038',borderRadius:12}}/>:<Text style={s.label}>Sin imagen</Text>}<View style={s.wrap}><TouchableOpacity disabled={saving} style={s.swatch} onPress={()=>choose(k)}><Text style={s.label}>Elegir de galería</Text></TouchableOpacity>{k==='photo'&&<TouchableOpacity disabled={saving} style={s.swatch} onPress={()=>choose(k,true)}><Text style={s.label}>Cámara</Text></TouchableOpacity>}<TouchableOpacity disabled={saving} style={s.swatch} onPress={()=>{setAssets(a=>({...a,[k]:null}));setUrls(u=>({...u,[k]:null}));change(k+'_path')(null)}}><Text style={s.label}>Quitar</Text></TouchableOpacity></View></View>)}
+ <Text style={s.label}>Cargo profesional</Text><SmartInput value={profile.job_title} onChangeText={change('job_title')} placeholder="Cargo" options={['Asesor inmobiliario','Agente inmobiliario','Broker','Consultor inmobiliario']}/>
+ <Text style={s.label}>Correo comercial</Text><SmartInput value={profile.business_email} onChangeText={change('business_email')} placeholder="Correo comercial"/>
+ <Text style={s.label}>Página web</Text><SmartInput value={profile.website} onChangeText={change('website')} placeholder="https://..."/>
+ <Text style={s.heading}>Firma comercial</Text><SmartInput value={profile.signature_text} onChangeText={change('signature_text')} placeholder="Texto de firma" multiline/>
+ <Text style={s.label}>Firma gráfica manuscrita</Text><SignaturePad value={profile.signature_strokes} onChange={change('signature_strokes')}/>
  <Text style={s.heading}>Paleta corporativa</Text>
  <View style={{flexDirection:'row',height:42,borderRadius:10,overflow:'hidden'}}>{['brand_color','brand_secondary','brand_tertiary','brand_aux1','brand_aux2'].filter(k=>profile[k]!=null).map(k=><View key={k} style={{flex:1,backgroundColor:/^#[0-9a-f]{6}$/i.test(profile[k])?profile[k]:'#444'}}/>)}</View>
  { [['brand_color','Primario'],['brand_secondary','Secundario'],['brand_tertiary','Terciario'],['brand_aux1','Auxiliar 1'],['brand_aux2','Auxiliar 2']].filter(([k])=>profile[k]!=null).map(([k,label])=><View key={k} style={{gap:8,paddingVertical:8}}>
