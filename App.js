@@ -3,6 +3,7 @@ import {View,Text,TouchableOpacity,ScrollView,TextInput,StyleSheet,Alert,Image,S
 import * as cloud from './src/cloud';
 import SmartInput from './src/SmartInput';
 import Profile from './src/Profile';
+import Clients from './src/Clients';
 const quickTitles={leads:[],agenda:['Llamada de seguimiento','Visita a inmueble','Reunión con propietario','Firma de contrato','Prospección'],field:['Cartel de venta','Cartel de alquiler','Terreno','Edificio','Posible captación'],properties:['Casa','Apartamento','Terreno','Local comercial','Oficina','Depósito']};
 const quickDetails={leads:['Busca comprar','Busca alquilar','Propietario vendedor','Propietario arrendador','Inversor','Pendiente de contactar'],agenda:['Hoy','Mañana','Esta semana','Confirmar con cliente','Pendiente de confirmación'],field:['Contactar propietario','Investigar precio','Solicitar información','Volver a visitar'],properties:['En venta','En alquiler','A estrenar','Segunda mano','Pendiente de valoración']};
 import * as ImagePicker from 'expo-image-picker';
@@ -34,7 +35,7 @@ export default function App(){
  {!!notice&&<Text style={s.muted}>{notice}</Text>}{!ready?<View>{button('Reintentar carga',()=>{cloud.load(session).then(v=>{setData(v);setReady(true);setNotice('')}).catch(e=>setNotice(e.message))})}{button('Cerrar sesión',signout)}</View>:<>
  <Text style={s.kicker}>TU OFICINA EN EL BOLSILLO</Text><Text style={s.heading}>{tab==='Inicio'?'Mi jornada':tab}</Text>
  {tab==='Inicio'&&<><View style={s.hero}><Text style={s.kicker}>RESUMEN PERSONAL</Text><Text style={s.cardTitle}>Tu próxima oportunidad empieza hoy.</Text><Text style={s.muted}>{data.leads.filter(x=>!x.done).length} leads y {data.agenda.filter(x=>!x.done).length} actividades pendientes.</Text></View><View style={s.metrics}>{[['Leads','leads','Clientes'],['Agenda','agenda','Agenda'],['Campo','field','Cuaderno de campo'],['Cartera','properties','Cartera']].map(([label,key,target])=><TouchableOpacity key={key} style={s.metric} onPress={()=>go(target)}><Text style={s.number}>{data[key].length}</Text><Text style={s.muted}>{label}</Text></TouchableOpacity>)}</View><Text style={s.cardTitle}>Acciones rápidas</Text><View style={s.wrap}>{button('Nueva oportunidad',()=>go('Cuaderno de campo'),true)}{button('Nuevo lead',()=>go('Clientes'))}{button('Nueva cita',()=>go('Agenda'))}</View></>}
- {tab==='Clientes'&&<>{input('leads','Nuevo lead','Teléfono, interés y próximo seguimiento')}{list('leads')}</>}
+ {tab==='Clientes'&&<Clients session={session} rows={data.leads} onReload={async()=>setData(await cloud.load(session))}/>}
  {tab==='Agenda'&&<>{input('agenda','Nueva actividad','Fecha, hora y descripción')}{list('agenda')}</>}
  {tab==='Cuaderno de campo'&&<>{input('field','Nueva oportunidad','Observaciones')}{list('field')}</>}
  {tab==='Cartera'&&<>{input('properties','Nuevo inmueble','Dirección, precio y características')}{list('properties')}</>}
