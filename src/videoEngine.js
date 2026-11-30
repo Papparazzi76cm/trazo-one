@@ -1,0 +1,32 @@
+const sizes={'9:16':[720,1280],'1:1':[720,720],'16:9':[1280,720]};
+export const videoFormats=Object.keys(sizes);
+const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+const ease=x=>x*x*(3-2*x);
+async function image(url){const r=await fetch(url,{signal:AbortSignal.timeout(20000)});if(!r.ok)throw Error('No se pudo cargar una fotografía');const obj=URL.createObjectURL(await r.blob());try{return await new Promise((ok,no)=>{const im=new Image(),t=setTimeout(()=>no(Error('Tiempo de carga agotado')),15000);im.onload=()=>{clearTimeout(t);ok(im)};im.onerror=()=>{clearTimeout(t);no(Error('Fotografía no compatible'))};im.src=obj})}finally{URL.revokeObjectURL(obj)}}
+function crop(ctx,im,w,h,progress,index,motion){const z=motion==='Suave'?1.07:1.18,p=ease(clamp(progress,0,1)),base=Math.max(w/im.width,h/im.height),zoom=1+(z-1)*(index%2?p:1-p),iw=im.width*base*zoom,ih=im.height*base*zoom;const dx=(iw-w)*(.25+.5*(index%2?p:1-p)),dy=(ih-h)*(.25+.5*(index%3?p:1-p));ctx.drawImage(im,-dx,-dy,iw,ih)}
+function text(ctx,t,x,y,max,size,color='#fff',weight='bold'){ctx.font=weight+' '+size+'px Arial,sans-serif';ctx.textBaseline='top';ctx.fillStyle=color;const words=String(t||'').split(/\s+/);let line='',rows=[];for(const word of words){const s=(line+' '+word).trim();if(line&&ctx.measureText(s).width>max){rows.push(line);line=word}else line=s}if(line)rows.push(line);rows=rows.slice(0,3);rows.forEach((l,i)=>ctx.fillText(l,x,y+i*size*1.17,max));return rows.length*size*1.17}
+function brandColor(c){return /^#[0-9a-f]{6}$/i.test(c||'')?c:'#df1732'}
+function formatPrice(p){return p.price!=null&&p.price!==''?new Intl.NumberFormat('es-PY',{maximumFractionDigits:2}).format(Number(p.price))+' '+(p.currency||''):''}
+export async function makeVideo({urls,profile,property,format='9:16',duration=20,motion='Marcado',music=true,showPrice=true,headline,cta='Agenda tu visita',logoUrl,onProgress=()=>{},signal}){
+ if(typeof MediaRecorder==='undefined'||!HTMLCanvasElement.prototype.captureStream)throw Error('Este navegador no permite exportar vídeo. Prueba Chrome en Android o escritorio.');
+ if(!urls.length||urls.length>12)throw Error('Selecciona entre 1 y 12 fotografías.');
+ const mime=['video/mp4;codecs=avc1.42001E,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(m=>MediaRecorder.isTypeSupported(m));if(!mime)throw Error('No hay un formato de grabación compatible.');
+ const [w,h]=sizes[format]||sizes['9:16'],canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;const ctx=canvas.getContext('2d');const images=[];let logo=null;
+ for(let i=0;i<urls.length;i++){if(signal?.aborted)throw Error('Cancelado');onProgress('Preparando fotografía '+(i+1)+' de '+urls.length,0);images.push(await image(urls[i]))}if(logoUrl)logo=await image(logoUrl);
+ const stream=canvas.captureStream(30),frames=duration*30;let audio=null,oscillators=[];
+ try{
+ if(music){const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)throw Error('Audio no compatible; desactiva la música');audio=new Audio();await audio.resume();const dest=audio.createMediaStreamDestination(),master=audio.createGain();master.gain.value=.16;master.connect(dest);const t=audio.currentTime+.1;
+ // Original synthesized ambient arpeggio; no external recording or licensed track.
+ const chords=[[130.81,164.81,196,261.63],[110,130.81,164.81,220],[87.31,130.81,174.61,220],[98,146.83,196,246.94]];
+ for(let n=0;n<duration*2;n++){const osc=audio.createOscillator(),g=audio.createGain(),start=t+n*.5,notes=chords[Math.floor(n/8)%chords.length];osc.type='sine';osc.frequency.value=notes[n%4];g.gain.setValueAtTime(0,start);g.gain.linearRampToValueAtTime(.18,start+.06);g.gain.exponentialRampToValueAtTime(.001,start+.65);osc.connect(g);g.connect(master);osc.start(start);osc.stop(start+.7);oscillators.push(osc)}for(const track of dest.stream.getAudioTracks())stream.addTrack(track)}
+ const rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:2500000,audioBitsPerSecond:96000}),chunks=[];
+ const output=new Promise((ok,no)=>{rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};rec.onerror=()=>no(Error('Error de codificación del vídeo'));rec.onstop=()=>ok(new Blob(chunks,{type:rec.mimeType.split(';')[0]}))});
+ const primary=brandColor(profile.brand_color),M=Math.round(w*.065),end=3,body=Math.max(1,duration-end),per=body/images.length;
+ function draw(t){ctx.globalAlpha=1;ctx.fillStyle='#151515';ctx.fillRect(0,0,w,h);if(t<body){const i=Math.min(images.length-1,Math.floor(t/per)),p=(t-i*per)/per;crop(ctx,images[i],w,h,p,i,motion);if(i<images.length-1&&p>.82){ctx.globalAlpha=(p-.82)/.18;crop(ctx,images[i+1],w,h,0,i+1,motion);ctx.globalAlpha=1}
+ const g=ctx.createLinearGradient(0,h*.55,0,h);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,0,.82)');ctx.fillStyle=g;ctx.fillRect(0,h*.55,w,h*.45);ctx.fillStyle=primary;ctx.fillRect(M,h*.73,48,6);let y=h*.75;y+=text(ctx,headline||property.title,M,y,w-2*M,Math.round(w*.05))+10;if(showPrice)y+=text(ctx,formatPrice(property),M,y,w-2*M,Math.round(w*.043))+8;text(ctx,[property.area,property.city].filter(Boolean).join(' · '),M,y,w-2*M,Math.round(w*.028),'#fff','normal');
+ }else{crop(ctx,images[images.length-1],w,h,1,images.length-1,motion);ctx.fillStyle='rgba(0,0,0,.76)';ctx.fillRect(0,0,w,h);ctx.fillStyle=primary;ctx.fillRect(M,h*.35,60,8);let y=h*.39;y+=text(ctx,cta,M,y,w-2*M,Math.round(w*.073))+18;y+=text(ctx,profile.display_name,M,y,w-2*M,Math.round(w*.043))+10;text(ctx,[profile.phone,profile.business_email].filter(Boolean).join(' · '),M,y,w-2*M,Math.round(w*.028),'#fff','normal')}
+ if(logo){const s=Math.min(w*.22/logo.width,h*.09/logo.height);ctx.drawImage(logo,w-M-logo.width*s,M,logo.width*s,logo.height*s)}else text(ctx,profile.brand_name||profile.display_name,M,M,w-2*M,Math.round(w*.03));
+ }
+ draw(0);rec.start(1000);const start=performance.now();await new Promise((ok,no)=>{function tick(now){if(signal?.aborted){no(Error('Cancelado'));return}const t=(now-start)/1000;if(t>=duration){draw(duration-.01);ok();return}draw(t);onProgress('Renderizando vídeo…',Math.min(99,Math.floor(t/duration*100)));requestAnimationFrame(tick)}requestAnimationFrame(tick)}).catch(e=>{if(rec.state!=='inactive')rec.stop();throw e});if(rec.state!=='inactive')rec.stop();const blob=await output;if(!blob.size)throw Error('Vídeo vacío');onProgress('Vídeo generado',100);return blob;
+ }finally{for(const track of stream.getTracks())track.stop();for(const o of oscillators){try{o.stop()}catch{}}if(audio)await audio.close().catch(()=>{})}
+}
