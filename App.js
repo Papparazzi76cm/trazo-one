@@ -15,7 +15,9 @@ import * as Location from 'expo-location';
 import {useAudioRecorder,RecordingPresets,AudioModule,setAudioModeAsync} from 'expo-audio';
 const tabs=['Inicio','Chats','Agenda','Estudio','Más'];
 const initial={leads:[],agenda:[],field:[],properties:[]};
-export default function App(){
+class StartupBoundary extends React.Component{constructor(props){super(props);this.state={failed:false}}static getDerivedStateFromError(){return {failed:true}}render(){if(this.state.failed)return <View style={{flex:1,padding:24,backgroundColor:'#101013',justifyContent:'center',gap:16}}><Text style={{color:'#fff',fontSize:22,fontWeight:'700'}}>TRAZO ONE</Text><Text style={{color:'#ddd'}}>No se pudo cargar la pantalla. Tus datos guardados no se han eliminado.</Text><TouchableOpacity onPress={()=>{if(Platform.OS==='web')window.location.reload();else this.setState({failed:false})}} style={{padding:14,backgroundColor:'#df1732',borderRadius:10}}><Text style={{color:'#fff'}}>Volver a cargar</Text></TouchableOpacity></View>;return this.props.children}}
+export default function App(){return <StartupBoundary><MainApp/></StartupBoundary>}
+function MainApp(){
  const [studioMode,setStudioMode]=useState('Marketing');const mainScrollRef=useRef(null),scrollMetrics=useRef({offset:0,height:0});
  const [session,setSession]=useState(null),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[busy,setBusy]=useState(false),[notice,setNotice]=useState('');
  async function authenticate(register){if(busy)return;setBusy(true);setNotice('');try{const result=await (register?cloud.signup(email.trim(),password):cloud.login(email.trim(),password));setPassword('');if(!result.access_token){setNotice('Revisa tu correo para confirmar la cuenta y después inicia sesión.');return}setSession(result)}catch(e){setNotice(e.message)}finally{setBusy(false)}}
