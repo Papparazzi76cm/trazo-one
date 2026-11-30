@@ -19,7 +19,7 @@ export default function App(){
 
  const [tab,setTab]=useState('Inicio'),[data,setData]=useState(initial),[ready,setReady]=useState(false),[draft,setDraft]=useState(''),[detail,setDetail]=useState(''),[photo,setPhoto]=useState(null),[gps,setGps]=useState(null),[audio,setAudio]=useState(null),[recording,setRecording]=useState(false),[mode,setMode]=useState('Copiloto');
  const recorder=useAudioRecorder(RecordingPresets.HIGH_QUALITY);
- useEffect(()=>{let active=true;setReady(false);setData(initial);if(session){cloud.load(session).then(v=>{if(active){setData(v);setReady(true)}}).catch(e=>{if(active)setNotice(e.message)})}return()=>{active=false}},[session]);
+ useEffect(()=>{let active=true;setReady(false);setData(initial);if(session){cloud.load(session).then(v=>{if(active){setData(v);setReady(true)}}).catch(e=>{if(active)setNotice(e.message)})}return()=>{active=false}},[session?.user?.id]);
  useEffect(()=>{if(!session)return;const timer=setTimeout(()=>cloud.refresh(session.refresh_token).then(setSession).catch(()=>{setSession(null);setData(initial);setNotice('Sesión caducada. Vuelve a iniciar sesión.')}),Math.max(1000,((session.expires_in||3600)-60)*1000));return()=>clearTimeout(timer)},[session]);
  function go(t){setTab(t);setDraft('');setDetail('')}
  async function add(key){if(busy||!session)return;if(!draft.trim()&&!(key==='field'&&gps))return;if(key==='field'&&(photo||audio)){setNotice('La subida de medios aún no está habilitada. No se ha guardado la nota.');return}setBusy(true);setNotice('');try{await cloud.insert(session,key,{title:draft.trim()||'Nota de campo',detail:detail.trim(),gps});setData(await cloud.load(session));setDraft('');setDetail('');setGps(null)}catch(e){setNotice(e.message)}finally{setBusy(false)}}
