@@ -4,6 +4,7 @@ import SmartInput from './SmartInput';
 import SignaturePad from './SignaturePad';
 import BusinessCard from './BusinessCard';
 import ECardPanel from './ECardPanel';
+import BrandCenter from './BrandCenter';
 import * as ImagePicker from 'expo-image-picker';
 import * as cloud from './cloud';
 const empty={display_name:'',brand_name:'',brand_color:'#DF1732',brand_secondary:'#151515',brand_tertiary:'#FFFFFF',brand_aux1:null,brand_aux2:null,phone:'',job_title:'',business_email:'',website:'',signature_text:'',photo_path:null,logo_path:null,signature_strokes:[]};
@@ -32,6 +33,7 @@ export default function Profile({session}){
  <Text style={s.label}>Página web</Text><SmartInput session={session} value={profile.website} onChangeText={change('website')} placeholder="https://..."/>
  <Text style={s.heading}>Firma comercial</Text><SmartInput session={session} value={profile.signature_text} onChangeText={change('signature_text')} placeholder="Texto de firma" multiline/>
  <Text style={s.label}>Firma gráfica manuscrita</Text><SignaturePad value={profile.signature_strokes} onChange={change('signature_strokes')}/>
+ <BrandCenter session={session} profile={profile} onPalette={colors=>setProfile(p=>({...p,...colors}))}/>
  <Text style={s.heading}>Paleta corporativa</Text>
  <View style={{flexDirection:'row',height:42,borderRadius:10,overflow:'hidden'}}>{['brand_color','brand_secondary','brand_tertiary','brand_aux1','brand_aux2'].filter(k=>profile[k]!=null).map(k=><View key={k} style={{flex:1,backgroundColor:/^#[0-9a-f]{6}$/i.test(profile[k])?profile[k]:'#444'}}/>)}</View>
  { [['brand_color','Primario'],['brand_secondary','Secundario'],['brand_tertiary','Terciario'],['brand_aux1','Auxiliar 1'],['brand_aux2','Auxiliar 2']].filter(([k])=>profile[k]!=null).map(([k,label])=><View key={k} style={{gap:8,paddingVertical:8}}>
