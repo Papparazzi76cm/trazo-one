@@ -3,7 +3,7 @@ import * as cloud from './cloud';
 const clean=v=>String(v??'').trim();
 const color=(v,f)=>/^#[0-9a-f]{6}$/i.test(v||'')?v:f;
 async function picture(url){if(!url)return null;const r=await fetch(url);if(!r.ok)throw Error('Imagen no disponible');const blob=await r.blob(),obj=URL.createObjectURL(blob);try{const im=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=obj});const c=document.createElement('canvas'),scale=Math.min(1,1600/Math.max(im.width,im.height));c.width=Math.max(1,Math.round(im.width*scale));c.height=Math.max(1,Math.round(im.height*scale));c.getContext('2d').drawImage(im,0,0,c.width,c.height);return {data:c.toDataURL('image/png'),w:c.width,h:c.height}}finally{URL.revokeObjectURL(obj)}}
-export async function propertyPdf(session,p,assets,{includeAddress=false,share=false}={}){
+export async function propertyPdf(session,p,assets,{includeAddress=false,share=false,returnBlob=false}={}){
  const profile=await cloud.getProfile(session);if(!profile?.display_name)throw Error('Completa primero tu perfil profesional');
  const number=clean(profile.phone).replace(/[^0-9]/g,'').replace(/^00/,'');if(!/^[1-9][0-9]{7,14}$/.test(number)||! /^(\+|00)/.test(clean(profile.phone)))throw Error('Configura tu teléfono comercial con prefijo internacional (+595, +34…) para activar los botones de contacto');
  const doc=new jsPDF({unit:'mm',format:'a4',compress:true});const primary=color(profile.brand_color,'#DF1732'),secondary=color(profile.brand_secondary,'#151515');const ref=p.id.slice(0,8).toUpperCase(),title=clean(p.title)||'Inmueble';let y=0;const warnings=[];
@@ -26,5 +26,5 @@ export async function propertyPdf(session,p,assets,{includeAddress=false,share=f
  button('Solicitar visita','https://wa.me/'+number+'?text='+encodeURIComponent(message('Quisiera concertar una visita.')),15,y,87);
  button('Proponer oferta','https://wa.me/'+number+'?text='+encodeURIComponent(message('Quisiera presentar una oferta por este inmueble.')),108,y,87);y+=19;
  for(let i=1;i<=doc.getNumberOfPages();i++){doc.setPage(i);doc.setDrawColor('#dddddd');doc.line(15,280,195,280);doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor('#666666');doc.text('Ref. '+ref+'  |  Información sujeta a disponibilidad',15,286);doc.text(i+' / '+doc.getNumberOfPages(),195,286,{align:'right'})}
- const filename='Ficha-'+ref+'.pdf';if(share&&typeof navigator!=='undefined'&&navigator.share&&typeof File!=='undefined'){const file=new File([doc.output('blob')],filename,{type:'application/pdf'});if(navigator.canShare?.({files:[file]})){await navigator.share({files:[file],title});return warnings}}doc.save(filename);return warnings;
+ const filename='Ficha-'+ref+'.pdf';if(returnBlob)return {blob:doc.output('blob'),filename,warnings};if(share&&typeof navigator!=='undefined'&&navigator.share&&typeof File!=='undefined'){const file=new File([doc.output('blob')],filename,{type:'application/pdf'});if(navigator.canShare?.({files:[file]})){await navigator.share({files:[file],title});return warnings}}doc.save(filename);return warnings;
 }
