@@ -6,19 +6,19 @@
     },
     {
       "source": "/inicio",
-      "destination": "/api/public-pages?page=inicio"
+      "destination": "/inicio.html"
     },
     {
       "source": "/privacidad",
-      "destination": "/api/public-pages?page=privacidad"
+      "destination": "/privacidad.html"
     },
     {
       "source": "/terminos",
-      "destination": "/api/public-pages?page=terminos"
+      "destination": "/terminos.html"
     },
     {
       "source": "/datos",
-      "destination": "/api/public-pages?page=datos"
+      "destination": "/datos.html"
     }
   ]
 }
