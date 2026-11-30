@@ -3,6 +3,22 @@
     {
       "source": "/card/:slug",
       "destination": "/api/ecard?slug=:slug"
+    },
+    {
+      "source": "/inicio",
+      "destination": "/api/public-pages?page=inicio"
+    },
+    {
+      "source": "/privacidad",
+      "destination": "/api/public-pages?page=privacidad"
+    },
+    {
+      "source": "/terminos",
+      "destination": "/api/public-pages?page=terminos"
+    },
+    {
+      "source": "/datos",
+      "destination": "/api/public-pages?page=datos"
     }
   ]
 }
