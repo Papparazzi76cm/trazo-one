@@ -4,6 +4,7 @@ import * as cloud from './src/cloud';
 import SmartInput from './src/SmartInput';
 import Profile from './src/Profile';
 import Clients from './src/Clients';
+import Properties from './src/Properties';
 const quickTitles={leads:[],agenda:['Llamada de seguimiento','Visita a inmueble','Reunión con propietario','Firma de contrato','Prospección'],field:['Cartel de venta','Cartel de alquiler','Terreno','Edificio','Posible captación'],properties:['Casa','Apartamento','Terreno','Local comercial','Oficina','Depósito']};
 const quickDetails={leads:['Busca comprar','Busca alquilar','Propietario vendedor','Propietario arrendador','Inversor','Pendiente de contactar'],agenda:['Hoy','Mañana','Esta semana','Confirmar con cliente','Pendiente de confirmación'],field:['Contactar propietario','Investigar precio','Solicitar información','Volver a visitar'],properties:['En venta','En alquiler','A estrenar','Segunda mano','Pendiente de valoración']};
 import * as ImagePicker from 'expo-image-picker';
@@ -38,7 +39,7 @@ export default function App(){
  {tab==='Clientes'&&<Clients session={session} rows={data.leads} onReload={async()=>setData(await cloud.load(session))}/>}
  {tab==='Agenda'&&<>{input('agenda','Nueva actividad','Fecha, hora y descripción')}{list('agenda')}</>}
  {tab==='Cuaderno de campo'&&<>{input('field','Nueva oportunidad','Observaciones')}{list('field')}</>}
- {tab==='Cartera'&&<>{input('properties','Nuevo inmueble','Dirección, precio y características')}{list('properties')}</>}
+ {tab==='Cartera'&&<Properties session={session} rows={data.properties} clients={data.leads} onReload={async()=>setData(await cloud.load(session))}/>}
  {tab==='Chats'&&<><View style={s.hero}><Text style={s.cardTitle}>WhatsApp AI</Text><Text style={s.muted}>Sin conexión a Meta. Los modos son una configuración de demostración y no envían mensajes.</Text></View>{['Manual','Copiloto','Autónomo'].map(m=><TouchableOpacity key={m} style={s.card} onPress={()=>setMode(m)}><Text style={s.cardTitle}>{mode===m?'● ':'○ '}{m}</Text></TouchableOpacity>)}</>}
  {tab==='Estudio'&&<>{[['Marketing Studio','Flyers, fichas y marca personal'],['Photo Studio AI','Corrección de imágenes inmobiliarias'],['Video Studio AI','Reels y recorridos'],['Market Intelligence','Comparativas e informes']].map(([t,d])=><View key={t} style={s.card}><Text style={s.cardTitle}>{t}</Text><Text style={s.muted}>{d} · Próximamente</Text></View>)}</>}
  {tab==='Perfil profesional'&&<Profile key={session.user.id} session={session}/>}
