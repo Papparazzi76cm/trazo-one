@@ -1,7 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {View,Text,TouchableOpacity,Image,StyleSheet} from 'react-native';
 import * as cloud from './cloud';
-const BASE='https://ujdddpoxzckebuxwhiak.supabase.co',KEY='sb_publishable_DHkTZHUcaNZ6f1qSrFccZQ_67yC6Jai';
+const BASE='/demo-backend',KEY='demo-isolated';
 const modes={quality:'Mejorar calidad',order:'Ordenar estancia',clean:'Limpieza visual',commercial:'Preparar foto comercial'};
 export default function PremiumPhoto({session,asset,originalUrl,onSaved,onBusy}){
  const [access,setAccess]=useState(null),[mode,setMode]=useState('commercial'),[intensity,setIntensity]=useState('conservative'),[result,setResult]=useState(null),[review,setReview]=useState(false),[view,setView]=useState('after'),[busy,setBusy]=useState(false),[msg,setMsg]=useState('');

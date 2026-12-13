@@ -11,7 +11,7 @@ import * as cloud from './cloud';
 import {renderMarketing} from './marketingCanvas';
 import {defaultFormat,layouts,visualFormats,layoutDefaults,flyerMode,portfolioForFlyer,orderPortfolioPhotos,moveSelection,isMultiPhoto,GALLERY_LIMITS,storageParts,zipFlyerFiles} from './flyerModel.mjs';
 
-const BASE='https://ujdddpoxzckebuxwhiak.supabase.co',KEY='sb_publishable_DHkTZHUcaNZ6f1qSrFccZQ_67yC6Jai';
+const BASE='/demo-backend',KEY='demo-isolated';
 const labels={flyer:'Flyer',story:'Historia',carousel:'Carrusel',post:'Texto comercial',canva:'Canva',import:'Importado'};
 const purposes={
  'Flyers inmobiliarios':['Venta','Alquiler','Captación'],

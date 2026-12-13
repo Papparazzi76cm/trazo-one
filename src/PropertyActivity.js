@@ -3,7 +3,7 @@ import {View,Text,TouchableOpacity,TextInput,Platform,StyleSheet} from 'react-na
 import SmartInput from './SmartInput';
 import * as cloud from './cloud';
 import {ownerReport,summarize} from './ownerReport';
-const BASE='https://ujdddpoxzckebuxwhiak.supabase.co',KEY='sb_publishable_DHkTZHUcaNZ6f1qSrFccZQ_67yC6Jai';
+const BASE='/demo-backend',KEY='demo-isolated';
 const baseChannels=['Meta Ads','InfoCasas','Instagram orgánico','Facebook orgánico','WhatsApp','Otros'];
 const corporateLabel=profile=>{const brand=String(profile?.brand_name||'').trim();const normalized=brand.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ');const name=String(profile?.display_name||'').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();return !brand||normalized===name||/^(agente independiente|independiente|autonomo|agente autonomo|freelance|sin marca|marca propia)$/.test(normalized)?'Web corporativa':('Web corporativa · '+brand).slice(0,100)};
 const iso=d=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Asuncion',year:'numeric',month:'2-digit',day:'2-digit'}).format(d);

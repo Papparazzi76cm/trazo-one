@@ -1,20 +1,9 @@
-const URL='https://ujdddpoxzckebuxwhiak.supabase.co';
-const KEY='sb_publishable_DHkTZHUcaNZ6f1qSrFccZQ_67yC6Jai';
+const URL='/demo-backend';
+const KEY='demo-isolated';
 const tables={leads:'leads',agenda:'activities',field:'field_notes',properties:'properties'};
-const authRoutes=new Set(['/auth/v1/token','/auth/v1/signup','/auth/v1/logout','/auth/v1/user']);
-export function usesWebGateway(path){
- const loc=globalThis.location;
- if(loc?.protocol!=='https:')return false;
- const ownHost=loc.hostname==='one.trazo.digital'||loc.hostname==='trazo-one-kappa.vercel.app'||/^trazo-(?:one-)?[a-z0-9-]+-trazodigital\.vercel\.app$/.test(loc.hostname);
- const route=path.split('?')[0];
- return ownHost&&(authRoutes.has(route)||route.startsWith('/rest/v1/')||/^\/storage\/v1\/object\/(?:sign\/)?commercial-evidence\//.test(route)||/^\/storage\/v1\/object\/(?:sign\/)?marketing-media(?:\/|$)/.test(route));
-}
-export function backendUrl(path){return (usesWebGateway(path)?'/backend':URL)+path;}
-export function backendFetchOptions(path){
- if(!usesWebGateway(path))return {};
- const protectedPreview=/^trazo-(?:one-)?[a-z0-9-]+-trazodigital\.vercel\.app$/.test(globalThis.location.hostname);
- return {credentials:protectedPreview?'same-origin':'omit',redirect:'error'};
-}
+export function usesWebGateway(){return false;}
+export function backendUrl(path){return '/demo-backend'+path;}
+export function backendFetchOptions(){return {credentials:'same-origin',redirect:'error'};}
 export async function request(path,token,method='GET',body,extra={}){
  const gateway=usesWebGateway(path);
  const target=backendUrl(path);

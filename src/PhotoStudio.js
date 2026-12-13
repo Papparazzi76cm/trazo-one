@@ -5,7 +5,7 @@ import {View,Text,TouchableOpacity,Image,Platform,StyleSheet} from 'react-native
 import SmartInput from './SmartInput';
 import * as cloud from './cloud';
 import {defaults,presets,decodePhoto,renderPhoto,photoBlob} from './photoTools';
-const BASE='https://ujdddpoxzckebuxwhiak.supabase.co',KEY='sb_publishable_DHkTZHUcaNZ6f1qSrFccZQ_67yC6Jai';
+const BASE='/demo-backend',KEY='demo-isolated';
 const controls=[['brightness','Luminosidad',65,150],['contrast','Contraste',65,145],['saturation','Saturación',50,145],['warmth','Temperatura',-30,30],['rotation','Enderezar',-10,10],['vertical','Perspectiva vertical',-15,15],['horizontal','Perspectiva horizontal',-15,15],['sharpness','Nitidez',0,30]];
 export default function PhotoStudio({session,properties,onReload}){
  const [id,setId]=useState(''),[query,setQuery]=useState(''),[photos,setPhotos]=useState([]),[selected,setSelected]=useState(null),[settings,setSettings]=useState({...defaults}),[before,setBefore]=useState(''),[after,setAfter]=useState(''),[compare,setCompare]=useState(false),[busy,setBusy]=useState(false),[msg,setMsg]=useState('');

@@ -8,7 +8,7 @@ import FeatureOptions from './FeatureOptions';
 import {defaultFeatures} from './featureStrip';
 import PropertyActivity from './PropertyActivity';
 import PropertyShowcase from './PropertyShowcase';
-const BASE='https://ujdddpoxzckebuxwhiak.supabase.co',KEY='sb_publishable_DHkTZHUcaNZ6f1qSrFccZQ_67yC6Jai';
+const BASE='/demo-backend',KEY='demo-isolated';
 const types=['Casa','Apartamento','Terreno','Local comercial','Oficina','Depósito','Edificio','Otro'],states=['Disponible','Reservado','Vendido','Alquilado','Retirado'];
 const fields=[['title','Título'],['property_type','Tipo de inmueble',types],['operation','Operación',['Venta','Alquiler']],['status','Estado',states],['price','Precio'],['currency','Moneda',['PYG','USD','EUR']],['address','Dirección'],['area','Barrio o zona'],['city','Ciudad'],['department','Departamento o provincia'],['country','País'],['latitude','Latitud'],['longitude','Longitud'],['built_area','Superficie construida (m²)'],['land_area','Superficie terreno (m²)'],['bedrooms','Dormitorios'],['bathrooms','Baños'],['parking','Estacionamientos'],['features','Características y equipamiento'],['detail','Observaciones privadas'],['description','Descripción comercial']];
 const nums=['price','built_area','land_area','bedrooms','bathrooms','parking'],ints=['bedrooms','bathrooms','parking'];

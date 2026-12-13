@@ -1,7 +1,7 @@
 import React,{useEffect,useMemo,useState} from 'react';
 import {View,Text,Image,TouchableOpacity,StyleSheet} from 'react-native';
 import * as cloud from './cloud';
-const BASE='https://ujdddpoxzckebuxwhiak.supabase.co',PAGE=12;
+const BASE='/demo-backend',PAGE=12;
 const normalized=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 function Cover({session,id,coverId}){
  const [state,setState]=useState({loading:true,uri:null});

@@ -53,7 +53,7 @@ function Panel({mode,brief,storageKey,propertyReady,propertyId,session}){
   const snapshot={...edits.current},ctxAtStart=context,insAtStart=instructions;
   const previous=Object.fromEntries(targets.filter(x=>stored[x]?.text).map(x=>[x,stored[x].text.slice(0,800)]));
   try{
-   const url=(Platform.OS==='web'?'':'https://one.trazo.digital')+'/api/property-ai';
+   const url=(Platform.OS==='web'?'':'https://example.invalid')+'/api/property-ai';
    const options={method:'POST',headers:{Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},
     body:JSON.stringify({mode:'creative_marketing',brief,fields:targets,instructions,previous})};
    if(typeof AbortSignal!=='undefined'&&typeof AbortSignal.timeout==='function')options.signal=AbortSignal.timeout(36000);

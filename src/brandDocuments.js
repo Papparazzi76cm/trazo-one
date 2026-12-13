@@ -1,5 +1,5 @@
 import * as cloud from './cloud';
-const BASE='https://ujdddpoxzckebuxwhiak.supabase.co',KEY='sb_publishable_DHkTZHUcaNZ6f1qSrFccZQ_67yC6Jai';
+const BASE='/demo-backend',KEY='demo-isolated';
 export const defaults={font_family:'Arial',font_secondary:'Arial',rules:'',owner_report_id:null,brochure_id:null,margin_top:35,margin_bottom:30,margin_left:15,margin_right:15};
 export const kinds={manual:'Manual de identidad',owner_report:'Informe al propietario',brochure:'Ficha comercial',valuation:'Valoración',proposal:'Propuesta comercial',canva:'Recurso Canva'};
 export const fonts=['Arial','Helvetica','Georgia','Times New Roman','Verdana','Trebuchet MS','Courier New'];

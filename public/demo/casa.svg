@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="620" viewBox="0 0 1000 620">
+<defs><linearGradient id="t" x2="0" y2="1"><stop stop-color="#7e8d9e"/><stop offset="1" stop-color="#c5b795"/></linearGradient></defs>
+<rect width="1000" height="620" fill="url(#t)"/><circle cx="800" cy="112" r="52" fill="#eed7a1"/><path d="M0 465 142 395 254 454 414 390 1000 456V620H0Z" fill="#62724e"/><path d="M230 484V306l215-151 216 151v178z" fill="#e1ceb5" stroke="#262632" stroke-width="8"/><path d="M191 330 445 144 713 331" fill="none" stroke="#6b3b32" stroke-width="28" stroke-linecap="round"/><rect x="304" y="338" width="90" height="77" rx="3" fill="#33485c"/><rect x="493" y="342" width="95" height="141" rx="3" fill="#7e4f42"/><path d="M498 484h84l93 136H389z" fill="#c6a889"/><path d="M0 515h1000v105H0z" fill="#15171f" fill-opacity=".72"/>
+<text x="54" y="572" font-family="sans-serif" font-size="25" letter-spacing="3" fill="#fff">ONE TRAZO DIGITAL · ILUSTRACIÓN FICTICIA</text>
+</svg>

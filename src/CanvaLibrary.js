@@ -5,7 +5,7 @@ import SmartInput from './SmartInput';
 import * as cloud from './cloud';
 import {validCanva,canvaResults,canvaFormats,canvaStarterFolders} from './marketing/canvaLinks.mjs';
 export {validCanva};
-const BASE='https://ujdddpoxzckebuxwhiak.supabase.co',KEY='sb_publishable_DHkTZHUcaNZ6f1qSrFccZQ_67yC6Jai';
+const BASE='/demo-backend',KEY='demo-isolated';
 export const marketingCategories=['Inmuebles','Flyers inmobiliarios','Anuncios Meta','Marca personal','Eventos / Open House','Biblioteca'];
 const extensions={'image/jpeg':'.jpg','image/png':'.png'};
 export default function CanvaLibrary({session,onSaved=()=>{},category='Biblioteca',standalone=false,propertyId=null}){

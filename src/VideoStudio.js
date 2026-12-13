@@ -6,10 +6,10 @@ import * as cloud from './cloud';
 import {createVideoAudio,makeVideo,videoFormats} from './videoEngine';
 import {defaultVideoTitle,moveVideoScene,orderedVideoAssets,pickVideoMime,videoFilename} from './videoOptions.mjs';
 
-const BASE='https://ujdddpoxzckebuxwhiak.supabase.co';
+const BASE='/demo-backend';
 const MAX=12, PAGE=80, SIZE=20*1024*1024;
 const labels={auto:'Automático',mp4:'MP4',webm:'WebM'};
-const home='https://one.trazo.digital/';
+const home='https://example.invalid/';
 function supports(choice,music){
  return typeof MediaRecorder!=='undefined'&&typeof MediaRecorder.isTypeSupported==='function'&&Boolean(pickVideoMime(choice,type=>MediaRecorder.isTypeSupported(type),music));
 }

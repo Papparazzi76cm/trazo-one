@@ -3,7 +3,7 @@ import {Linking,Platform,Pressable,StyleSheet,Text,TextInput,View} from 'react-n
 import * as ImagePicker from 'expo-image-picker';
 import {backendFetchOptions,backendUrl,request} from '../cloud';
 import {records,saved} from './dealApi';
-const publicKey='sb_publishable_DHkTZHUcaNZ6f1qSrFccZQ_67yC6Jai';
+const publicKey='demo-isolated';
 const types={'application/pdf':'pdf','image/jpeg':'jpg','image/png':'png','image/webp':'webp'};
 const style=StyleSheet.create({box:{gap:10},title:{color:'#fff',fontWeight:'800',fontSize:17},text:{color:'#c6c6d0',lineHeight:20},input:{color:'#fff',backgroundColor:'#111116',padding:10,borderRadius:8},button:{backgroundColor:'#343442',padding:11,borderRadius:8,alignSelf:'flex-start'},white:{color:'#fff',fontWeight:'700'},row:{flexDirection:'row',flexWrap:'wrap',gap:6},item:{padding:10,borderColor:'#414150',borderWidth:1,borderRadius:8,gap:6}});
 function B({text,onPress,disabled}){return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={[style.button,disabled&&{opacity:.5}]}><Text style={style.white}>{text}</Text></Pressable>;}

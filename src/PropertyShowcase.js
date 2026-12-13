@@ -1,6 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {Image,Linking,Platform,Pressable,Share,StyleSheet,Text,TextInput,View} from 'react-native';
-const ORIGIN='https://one.trazo.digital';
+const ORIGIN='';
 const isLink=v=>typeof v==='string'&&v.startsWith(ORIGIN+'/inmueble/');
 const modeLabel={price:'Mostrar precio',address:'Mostrar dirección exacta',phone:'Mostrar teléfono profesional',email:'Mostrar correo profesional',logo:'Mostrar logotipo'};
 const keyToOption={price:'showPrice',address:'showAddress',phone:'showPhone',email:'showEmail',logo:'showLogo'};
@@ -17,7 +17,7 @@ export default function PropertyShowcase({session,property}){
  const selected=options?.photoIds??photos.slice(0,24).map(x=>x.id);
  async function api(action,payload={}){
   const base=Platform.OS==='web'?'':ORIGIN;
-  const r=await fetch(base+'/api/ecard?showcase=manage',{method:'POST',headers:{Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},body:JSON.stringify({propertyId,action,...payload}),...(typeof globalThis.AbortSignal?.timeout==='function'?{signal:AbortSignal.timeout(24000)}:{})});
+  const r=await fetch(base+'/demo-backend/escaparate',{method:'POST',headers:{Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},body:JSON.stringify({propertyId,action,...payload}),...(typeof globalThis.AbortSignal?.timeout==='function'?{signal:AbortSignal.timeout(24000)}:{})});
   const data=await r.json().catch(()=>({}));if(!r.ok)throw Error(data.error||'No se pudo consultar el escaparate.');return data;
  }
  async function run(fn){
