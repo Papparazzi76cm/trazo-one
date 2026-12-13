@@ -17,7 +17,7 @@ function fixtures(){
  commercial_mandates:[row('m1',{deal_id:d,country:'PY',status:'vigente',start_on:dates(-10).slice(0,10),end_on:dates(30).slice(0,10),kind:'exclusiva',fee_pct:5})],
  commercial_offers:[row('of1',{deal_id:d,buyer_id:b,amount:950000000,currency:'PYG',status:'open',expires_at:dates(6),terms:'Ejemplo de oferta no vinculante.'})],
  property_visits:[row('v1',{property_id:p,lead_id:b,client_id:b,visited_at:dates(2),status:'Programada',detail:'Visita ficticia de 30 minutos.'})],
- one_crm_requests:[],one_crm_inbox:[],one_crm_outbox:[]
+ one_crm_requests:[row('demo-agency',{provider:'other',office:'Agencia de ejemplo · conexión simulada'})],one_crm_inbox:[row('demo-inbox',{request_id:'demo-agency',kind:'contact',external_id:'sample-contact',title:'Contacto ficticio autorizado',email:'agencia@example.invalid'})],one_crm_outbox:[]
  };
 }
 module.exports={uid,fixtures};

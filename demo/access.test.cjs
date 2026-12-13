@@ -21,6 +21,7 @@ const cookie=login.headers['Set-Cookie'].split(';')[0];
 assert.ok(request('rest/v1/leads','GET',null,cookie).result.length>0);
 for(const [p,m,b] of [['rest/v1/leads','POST',{}],['rest/v1/properties','PATCH',{}],['rest/v1/properties','DELETE'],['integracion','POST',{}],['escaparate','POST',{action:'publish'}],['storage/v1/object/one-media/x','POST',{}],['rest/v1/rpc/one_crm_import','POST',{}]])assert.equal(request(p,m,b,cookie).statusCode,403,p);
 assert.equal(request('auth/v1/user','GET',null,cookie+'x').statusCode,401);
+assert.deepEqual(request('rest/v1/rpc/one_crm_status','POST',{},cookie).result[0].scopes,['contact','property']);
 const property=request('rest/v1/properties','GET',null,cookie).result[0];
 assert.equal(request('escaparate','POST',{action:'read',propertyId:property.id},cookie).statusCode,200);
 assert.match(request('escaparate','POST',{action:'preview',propertyId:property.id,title:'INJECTION'},cookie).result.html,/VISTA PREVIA/);

@@ -76,6 +76,7 @@ module.exports=function handler(req,res) {
   const page='<!DOCTYPE html><html lang="es"><meta charset="utf-8"><title>Escaparate de ejemplo</title><body style="font-family:system-ui;margin:0;color:#141418"><img alt="Ilustración ficticia" width="100%" src="'+cover+'"><main style="padding:18px"><p>VISTA PREVIA · DEMOSTRACIÓN</p><h1>'+property.title+'</h1><p>'+property.description+'</p><p>'+new Intl.NumberFormat('es-PY',{style:'currency',currency:'PYG',maximumFractionDigits:0}).format(property.price)+'</p><p>ONE · Inmobiliaria de ejemplo</p></main></body></html>';
   return send(res,200,{html:page,notice:'Vista previa ficticia; no se puede publicar.',summary:{cover,brand:{colors:['#df1732','#101013','#ffffff']}}});
  }
+ if(route==='rest/v1/rpc/one_crm_status'&&req.method==='POST')return send(res,200,[{request_id:'demo-agency',scopes:['contact','property']}]);
  if(req.method!=='GET'||route==='integracion')return send(res,403,{message:readOnly,error:readOnly});
  const table=route.match(/^rest\/v1\/([a-z][a-z0-9_]{0,80})$/)?.[1];
  if(table){
