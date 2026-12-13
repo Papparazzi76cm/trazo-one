@@ -1,0 +1,86 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const M=require('../lib/showcase-model.cjs'),{render}=require('../lib/showcase-html.cjs'),handler=require('../lib/property-showcase.cjs');
+const a='11111111-1111-4111-8111-111111111111',b='22222222-2222-4222-8222-222222222222',p='33333333-3333-4333-8333-333333333333',f='44444444-4444-4444-8444-444444444444',d='55555555-5555-4555-8555-555555555555';
+const property={id:p,user_id:a,title:'Casa en Calle privada 42',description:'En Calle privada 42. Buen estado.',operation:'Venta',property_type:'Casa',status:'Disponible',area:'Centro',city:'Asunción',address:'Calle privada 42',price:500000,currency:'USD',bedrooms:3,detail:'NO MOSTRAR',owner_id:b,cover_asset_id:f};
+const profile={display_name:'Agente de prueba',brand_name:'Marca propia',job_title:'Asesora',brand_color:'#224466',brand_secondary:'#101014',brand_tertiary:'#FFFFFF',business_email:'ventas@example.test',phone:'+59512345555',logo_path:a+'/brand/logo-01.png'};
+const assets=[{id:d,path:a+'/'+p+'/plano.pdf',kind:'document',name:'Plano'},{id:f,path:a+'/'+p+'/foto.webp',kind:'photo',name:'Portada'}];
+test('approved identity persists and public fields remain explicitly controlled',()=>{
+ const s=M.prepareSnapshot(property,profile,{font_family:'Georgia',font_secondary:'Arial'},assets,{planId:d});
+ assert.deepEqual(s.brand.colors,['#224466','#101014','#FFFFFF']);assert.equal(s.brand.font,'Georgia');assert.equal(s.logoPath,profile.logo_path);
+ assert.ok(!JSON.stringify(s).includes(property.address));assert.ok(!JSON.stringify(s).includes('NO MOSTRAR'));assert.equal(s.brand.phone,'');assert.equal(s.price,null);assert.equal(s.planPath,assets[0].path);
+ const o=M.prepareSnapshot(property,profile,{},assets,{showAddress:true,showPrice:true,showPhone:true,showEmail:true});assert.equal(o.address,property.address);assert.equal(o.price,500000);assert.equal(o.brand.email,profile.business_email);assert.equal(o.planPath,'');
+});
+test('brand defaults and URLs avoid unsupported fonts, media schemes and cross-account paths',()=>{
+ const v=M.publicView({photoPaths:[assets[1].path,b+'/'+p+'/photo.webp',a+'/'+p+'/../secret.png'],logoPath:b+'/brand/logo-01.png',planPath:a+'/'+b+'/plan.pdf',brand:{colors:['bad','invalid','bar'],font:'x;body{}'},videoUrl:'javascript:alert(1)'},a,p);
+ assert.deepEqual(v.brand.colors,M.DEFAULT_BRAND);assert.equal(v.photoPaths.length,1);assert.equal(v.logoPath,'');assert.equal(v.planPath,'');assert.equal(v.videoUrl,'');assert.equal(M.font(v.brand.font),'Arial, sans-serif');
+ assert.equal(M.video('https://youtu.be/AbC124x12_0'), 'https://www.youtube.com/watch?v=AbC124x12_0');
+ assert.equal(M.video('https://youtube.com.example.net/watch?v=AbC124x12_0'),'');assert.throws(()=>M.cleanOptions({videoUrl:'http://vimeo.com/92458268'}));
+});
+test('public template escapes text, uses the selected page cover and prevents unsafe URLs',()=>{
+ const v=M.publicView({title:'<script>alert(1)</script>',brand:profile,description:'Casa & patio',area:'Centro',city:'Asunción'},a,p);
+ const html=render(v,{photos:['/inmueble/escaparate-123/media/foto-1','https://trap.example/a'],logo:'javascript:alert(1)'},{slug:'escaparate-123'});
+ assert.ok(!html.includes('<script>'));assert.ok(html.includes('&lt;script&gt;'));assert.ok(html.includes('property="og:image"'));assert.ok(!html.includes('trap.example'));assert.ok(!html.includes('javascript:'));assert.ok(html.includes('ubicación orientativa'));
+});
+function response(){
+ const headers={};
+ return {headers,code:200,body:null,setHeader(k,v){headers[k]=v;},status(c){this.code=c;return this;},json(v){this.body=v;return this;},send(v){this.body=v;return this;},end(){return this;}};
+}
+const json=(payload,status=200)=>Response.json(payload,{status});
+function mock(t,{existing=null,status='Disponible'}={}){
+ const row=existing;const writes=[],calls=[];
+ t.mock.method(globalThis,'fetch',async(address,options={})=>{
+  const u=new URL(address), path=u.pathname, method=options.method||'GET';calls.push([path,u.search,method]);
+  if(path==='/auth/v1/user')return json({id:a});
+  if(path.endsWith('/properties'))return json([{...property,status}]);
+  if(path.endsWith('/profiles'))return json([profile]);
+  if(path.endsWith('/brand_preferences'))return json([{font_family:'Georgia'}]);
+  if(path.endsWith('/property_assets'))return json(assets);
+  if(path.endsWith('/property_showcases')&&method==='GET')return json(row?[row]:[]);
+  if(path.endsWith('/property_showcases')&&['POST','PATCH'].includes(method)){writes.push(JSON.parse(options.body));return json([{property_id:p}]);}
+  if(path.startsWith('/storage/v1/object/sign/')){
+   const root=path.replace('/storage/v1','');
+   if(JSON.parse(options.body).paths)return json(JSON.parse(options.body).paths.map(path=>({path,signedURL:root+'/'+path+'?token=short'})));
+   return json({signedURL:root+'?token=short'});
+  }
+  throw Error('unexpected '+path);
+ });return {writes,calls};
+}
+test('saving draft is private; publish needs explicit approval and keeps stable URL',async t=>{
+ const prev={draft:{},published_at:'2026-01-01',slug:'casa-centro-a123456789'};
+ const {writes}=mock(t,{existing:prev}),req={method:'POST',headers:{authorization:'Bearer fixture'},query:{showcase:'manage'}};
+ let r=response();await handler({...req,body:{action:'save',propertyId:p,options:{title:'Borrador'}}},r);assert.equal(r.code,200);assert.ok(!Object.hasOwn(writes[0],'published_snapshot'));
+ r=response();await handler({...req,body:{action:'publish',propertyId:p}},r);assert.equal(r.code,400);assert.equal(writes.length,1);
+ r=response();await handler({...req,body:Buffer.from(JSON.stringify({action:'publish',propertyId:p,confirm:true,options:{title:'Confirmado',showLogo:true}}))},r);assert.equal(r.code,200);assert.match(r.body.url,/casa-centro-a123456789$/);assert.equal(writes[1].published_snapshot.title,'Confirmado');
+ r=response();await handler({...req,body:{action:'withdraw',propertyId:p}},r);assert.equal(r.code,200);assert.equal(writes[2].published_snapshot,null);assert.equal(writes[2].published_at,null);
+});
+test('public route renders only published snapshot and validates media ownership',async t=>{
+ const previous=process.env.SUPABASE_SHOWCASE_SERVICE_KEY;process.env.SUPABASE_SHOWCASE_SERVICE_KEY='sb_secret_fixture';
+ t.after(()=>previous===undefined?delete process.env.SUPABASE_SHOWCASE_SERVICE_KEY:process.env.SUPABASE_SHOWCASE_SERVICE_KEY=previous);
+ const snapshot=M.prepareSnapshot(property,profile,{},assets,{title:'Ficha publicada'});
+ const row={property_id:p,user_id:a,published_snapshot:{...snapshot,photoPaths:[assets[1].path,b+'/'+p+'/stolen.jpg']},draft:{title:'borrador secreto'}};
+ const {writes}=mock(t,{existing:row});
+ const req={method:'GET',headers:{},query:{showcase:'view',slug:'casa-centro-a123456789'}};
+ let r=response();await handler(req,r);assert.equal(r.code,200);assert.ok(r.body.includes('Ficha publicada'));assert.ok(!r.body.includes('borrador secreto'));assert.ok(!r.body.includes('stolen.jpg'));assert.equal(r.headers['Cache-Control'],'private, no-store');assert.equal(writes.length,0);
+ r=response();await handler({...req,query:{...req.query,showcase:'media',slot:'foto-1'}},r);assert.equal(r.code,302);assert.match(r.headers.Location,/^https:\/\/ujdddpoxzckebuxwhiak\.supabase\.co\/storage\/v1\/object\/sign\/property-media\//);
+ r=response();await handler({...req,query:{...req.query,showcase:'media',slot:'foto-2'}},r);assert.equal(r.code,404);
+});
+test('anonymous management is rejected before looking up any property record',async t=>{
+ const {calls}=mock(t);
+ const r=response();await handler({method:'POST',headers:{},query:{showcase:'manage'},body:{action:'read',propertyId:p}},r);
+ assert.equal(r.code,401);assert.equal(calls.length,0);
+});
+test('an unpublished or inactive property does not expose a snapshot or asset',async t=>{
+ const previous=process.env.SUPABASE_SHOWCASE_SERVICE_KEY;process.env.SUPABASE_SHOWCASE_SERVICE_KEY='sb_secret_fixture';
+ t.after(()=>previous===undefined?delete process.env.SUPABASE_SHOWCASE_SERVICE_KEY:process.env.SUPABASE_SHOWCASE_SERVICE_KEY=previous);
+ mock(t,{status:'Vendido',existing:{property_id:p,user_id:a,published_snapshot:M.prepareSnapshot(property,profile,{},assets,{title:'Antes'})}});
+ const r=response();await handler({method:'GET',headers:{},query:{showcase:'view',slug:'casa-centro-a123456789'}},r);
+ assert.equal(r.code,404);assert.ok(!r.body.includes('Antes'));
+});
+test('authorized YouTube and Vimeo videos embed without turning other sites into arbitrary frames',()=>{
+ const make=videoUrl=>M.publicView({title:'Vídeo de prueba',videoUrl,brand:{}},a,p);
+ const live=render(make('https://youtu.be/AbC124x12_0'),{},{slug:'casa-centro-a123456789'});
+ assert.match(live,/<iframe[^>]+https:\/\/www.youtube-nocookie.com\/embed\/AbC124x12_0/);
+ assert.doesNotMatch(render(make('https://canva.link/a123'),{},{}),/<iframe/);
+ assert.doesNotMatch(render(make('https://vimeo.com/9123456'),{},{preview:true}),/<iframe/);
+});
