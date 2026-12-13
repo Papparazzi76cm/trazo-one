@@ -1,6 +1,26 @@
 {
   "rewrites": [
     {
+      "source": "/backend/auth/v1/token",
+      "destination": "https://ujdddpoxzckebuxwhiak.supabase.co/auth/v1/token"
+    },
+    {
+      "source": "/backend/auth/v1/signup",
+      "destination": "https://ujdddpoxzckebuxwhiak.supabase.co/auth/v1/signup"
+    },
+    {
+      "source": "/backend/auth/v1/logout",
+      "destination": "https://ujdddpoxzckebuxwhiak.supabase.co/auth/v1/logout"
+    },
+    {
+      "source": "/backend/auth/v1/user",
+      "destination": "https://ujdddpoxzckebuxwhiak.supabase.co/auth/v1/user"
+    },
+    {
+      "source": "/backend/rest/v1/:path*",
+      "destination": "https://ujdddpoxzckebuxwhiak.supabase.co/rest/v1/:path*"
+    },
+    {
       "source": "/card/:slug",
       "destination": "/api/ecard?slug=:slug"
     },
@@ -19,6 +39,25 @@
     {
       "source": "/datos",
       "destination": "/datos.html"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/backend/:path*",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "private, no-store"
+        },
+        {
+          "key": "CDN-Cache-Control",
+          "value": "no-store"
+        },
+        {
+          "key": "Vercel-CDN-Cache-Control",
+          "value": "no-store"
+        }
+      ]
     }
   ]
 }

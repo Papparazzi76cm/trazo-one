@@ -1,10 +1,28 @@
 const URL='https://ujdddpoxzckebuxwhiak.supabase.co';
 const KEY='sb_publishable_DHkTZHUcaNZ6f1qSrFccZQ_67yC6Jai';
 const tables={leads:'leads',agenda:'activities',field:'field_notes',properties:'properties'};
+const authRoutes=new Set(['/auth/v1/token','/auth/v1/signup','/auth/v1/logout','/auth/v1/user']);
+function usesWebGateway(path){
+ const loc=globalThis.location;
+ if(loc?.protocol!=='https:')return false;
+ const ownHost=loc.hostname==='one.trazo.digital'||loc.hostname==='trazo-one-kappa.vercel.app'||/^trazo-(?:one-)?[a-z0-9-]+-trazodigital\.vercel\.app$/.test(loc.hostname);
+ const route=path.split('?')[0];
+ return ownHost&&(authRoutes.has(route)||route.startsWith('/rest/v1/'));
+}
 export async function request(path,token,method='GET',body,extra={}){
- const res=await fetch(URL+path,{method,headers:{apikey:KEY,...(token?{Authorization:'Bearer '+token}:{}),'Content-Type':'application/json',...extra},...(body!==undefined?{body:JSON.stringify(body)}:{})});
- const raw=await res.text();let data;try{data=JSON.parse(raw)}catch{data=raw}
- if(!res.ok)throw Error(data?.msg||data?.message||data?.error_description||'HTTP '+res.status);return data;
+ const gateway=usesWebGateway(path);
+ const target=(gateway?'/backend':URL)+path;
+ let res,raw;
+ try{
+  res=await fetch(target,{method,...(gateway?{credentials:'omit'}:{}),headers:{apikey:KEY,...(token?{Authorization:'Bearer '+token}:{}),'Content-Type':'application/json',...extra},...(body!==undefined?{body:JSON.stringify(body)}:{})});
+  raw=await res.text();
+ }catch(e){
+  throw Error('No se pudo conectar con TRAZO ONE. Comprueba tu conexión e inténtalo de nuevo.');
+ }
+ let data;try{data=JSON.parse(raw)}catch{data=raw}
+ if(!res.ok)throw Error(data?.msg||data?.message||data?.error_description||'HTTP '+res.status);
+ if(gateway&&res.status!==204&&raw&&typeof data==='string'&&res.headers.get('content-type')?.includes('text/html'))throw Error('El servicio de TRAZO ONE no está disponible en este momento.');
+ return data;
 }
 export const login=(email,password)=>request('/auth/v1/token?grant_type=password',null,'POST',{email,password});
 export const signup=(email,password)=>request('/auth/v1/signup',null,'POST',{email,password});
