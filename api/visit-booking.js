@@ -22,7 +22,20 @@ async function context(link){const l=await one('visit_booking_links?token=eq.'+l
 async function busyEvents(t,from,to){let rows=[],next;do{const q=new URLSearchParams({timeMin:new Date(from).toISOString(),timeMax:new Date(to).toISOString(),singleEvents:'true',timeZone:ZONE,maxResults:'2500',showDeleted:'false',...(next?{pageToken:next}:{})});const r=await google('calendars/primary/events?'+q,t);rows.push(...(r.items||[]));next=r.nextPageToken;if(rows.length>10000)throw Error('Demasiados eventos')}while(next);return rows.filter(e=>e.status!=='cancelled'&&e.transparency!=='transparent').map(e=>({start:e.start?.dateTime?Date.parse(e.start.dateTime):instant(e.start.date,0),end:e.end?.dateTime?Date.parse(e.end.dateTime):instant(e.end.date,0),property:e.extendedProperties?.private?.trazo_property||null}))}
 function available(start,end,events,property,travel){return !events.some(e=>{const gap=e.property&&e.property!==property?travel*60000:0;return e.start<end+gap&&e.end>start-gap})}
 async function slots(c,t,day){if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||day<localDate(new Date())||day>localDate(new Date(Date.now()+30*86400000)))return [];const dow=new Date(day+'T12:00:00Z').getUTCDay();if(!dow)return [];const begin=dow===6?c.s.saturday_start:c.s.weekday_start,end=dow===6?c.s.saturday_end:c.s.weekday_end;const from=instant(day,begin),to=instant(day,end),duration=c.s.duration_minutes*60000,buffer=c.s.travel_minutes*60000;const events=await busyEvents(t,from-buffer,to+buffer);const r=await db('visit_booking_requests?user_id=eq.'+c.l.user_id+'&status=in.(pending,confirmed,uncertain)&starts_at=lt.'+encodeURIComponent(new Date(to+buffer).toISOString())+'&ends_at=gt.'+encodeURIComponent(new Date(from-buffer).toISOString())+'&select=starts_at,ends_at,property_id');events.push(...r.map(x=>({start:Date.parse(x.starts_at),end:Date.parse(x.ends_at),property:x.property_id})));const out=[];for(let start=from;start+duration<=to;start+=3600000)if(start>=Date.now()+3600000&&available(start,start+duration,events,c.p.id,c.s.travel_minutes))out.push(start);return out}
-module.exports=async(req,res)=>{const host=String(req.headers.host||'').toLowerCase();const current=host==='one.trazo.digital'?ORIGIN:LEGACY;const redirect=current+'/api/visit-booking?action=callback';res.setHeader('Cache-Control','no-store');res.setHeader('Referrer-Policy','no-referrer');res.setHeader('X-Robots-Tag','noindex,nofollow');const body=typeof req.body==='string'?Object.fromEntries(new URLSearchParams(req.body)):Buffer.isBuffer(req.body)?Object.fromEntries(new URLSearchParams(req.body.toString('utf8'))):req.body||{};const action=String(req.query?.action||body.action||''),link=String(req.query?.token||body.token||'');
+function parseBody(input,contentType=''){
+ if(input==null||input==='')return {};
+ if(Buffer.isBuffer(input))input=input.toString('utf8');
+ if(typeof input==='string'){
+  const raw=input.trim();
+  if(!raw)return {};
+  const mediaType=String(contentType).split(';')[0].trim().toLowerCase();
+  input=mediaType==='application/json'||(!mediaType&&(raw.startsWith('{')||raw.startsWith('[')))
+   ?JSON.parse(raw):Object.fromEntries(new URLSearchParams(raw));
+ }
+ if(!input||typeof input!=='object'||Array.isArray(input))throw Error('Invalid body');
+ return input;
+}
+module.exports=async(req,res)=>{const host=String(req.headers.host||'').toLowerCase();const current=host==='one.trazo.digital'?ORIGIN:LEGACY;const redirect=current+'/api/visit-booking?action=callback';res.setHeader('Cache-Control','no-store');res.setHeader('Referrer-Policy','no-referrer');res.setHeader('X-Robots-Tag','noindex,nofollow');let body;try{body=parseBody(req.body,req.headers['content-type'])}catch{return res.status(400).json({error:'invalid_request_body',message:'No se pudo leer el contenido de la solicitud.'})}const action=String(req.query?.action||body.action||''),link=String(req.query?.token||body.token||'');
 try{
 if(action==='callback'){
 let stage='config';
