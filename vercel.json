@@ -161,6 +161,70 @@
       ]
     },
     {
+      "src": "^/backend/storage/v1/object/sign/commercial-evidence/(.*)$",
+      "dest": "https://ujdddpoxzckebuxwhiak.supabase.co/storage/v1/object/sign/commercial-evidence/$1",
+      "headers": {
+        "Cache-Control": "private, no-store",
+        "CDN-Cache-Control": "no-store",
+        "Vercel-CDN-Cache-Control": "no-store"
+      },
+      "transforms": [
+        {
+          "type": "request.headers",
+          "op": "delete",
+          "target": {
+            "key": "cookie"
+          }
+        },
+        {
+          "type": "request.headers",
+          "op": "delete",
+          "target": {
+            "key": "x-vercel-protection-bypass"
+          }
+        },
+        {
+          "type": "request.headers",
+          "op": "delete",
+          "target": {
+            "key": "x-vercel-trusted-oidc-idp-token"
+          }
+        }
+      ]
+    },
+    {
+      "src": "^/backend/storage/v1/object/commercial-evidence/(.*)$",
+      "dest": "https://ujdddpoxzckebuxwhiak.supabase.co/storage/v1/object/commercial-evidence/$1",
+      "headers": {
+        "Cache-Control": "private, no-store",
+        "CDN-Cache-Control": "no-store",
+        "Vercel-CDN-Cache-Control": "no-store"
+      },
+      "transforms": [
+        {
+          "type": "request.headers",
+          "op": "delete",
+          "target": {
+            "key": "cookie"
+          }
+        },
+        {
+          "type": "request.headers",
+          "op": "delete",
+          "target": {
+            "key": "x-vercel-protection-bypass"
+          }
+        },
+        {
+          "type": "request.headers",
+          "op": "delete",
+          "target": {
+            "key": "x-vercel-trusted-oidc-idp-token"
+          }
+        }
+      ]
+    },
+    {
       "src": "^/card/([^/]+)$",
       "dest": "/api/ecard?slug=$1"
     },
