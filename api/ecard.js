@@ -9,6 +9,7 @@ const digits=v=>phone(v).replace(/\+/g,'');
 const rpc=async(name,body)=>{const r=await fetch(BASE+'/rest/v1/rpc/'+name,{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify(body)});if(!r.ok)throw Error('Backend unavailable');return r.json().catch(()=>null)};
 const vc=v=>String(v||'').replace(/\\/g,'\\\\').replace(/\r?\n/g,'\\n').replace(/;/g,'\\;').replace(/,/g,'\\,');
 module.exports=async(req,res)=>{
+ if(req.query?.showcase)return require('../lib/property-showcase.cjs')(req,res);
  res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');
  const slug=String(req.query.slug||'');if(!/^[a-z0-9][a-z0-9-]{2,59}$/.test(slug))return res.status(404).send('Tarjeta no disponible');
  try{

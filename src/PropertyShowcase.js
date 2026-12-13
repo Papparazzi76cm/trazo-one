@@ -1,0 +1,91 @@
+import React,{useEffect,useRef,useState} from 'react';
+import {Image,Linking,Platform,Pressable,Share,StyleSheet,Text,TextInput,View} from 'react-native';
+const ORIGIN='https://one.trazo.digital';
+const isLink=v=>typeof v==='string'&&v.startsWith(ORIGIN+'/inmueble/');
+const modeLabel={price:'Mostrar precio',address:'Mostrar dirección exacta',phone:'Mostrar teléfono profesional',email:'Mostrar correo profesional',logo:'Mostrar logotipo'};
+const keyToOption={price:'showPrice',address:'showAddress',phone:'showPhone',email:'showEmail',logo:'showLogo'};
+const btn=(title,onPress,{primary=false,disabled=false,selected}={})=><Pressable accessibilityRole="button" accessibilityState={{disabled,...(selected===undefined?{}:{selected})}} disabled={disabled} onPress={onPress} style={[s.button,primary&&s.primary,disabled&&s.disabled]}><Text style={s.buttonText}>{title}</Text></Pressable>;
+export default function PropertyShowcase({session,property}){
+ const [open,setOpen]=useState(false),[info,setInfo]=useState(null),[options,setOptions]=useState(null),[preview,setPreview]=useState(null),[reviewed,setReviewed]=useState(''),[busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[error,setError]=useState(false),[decision,setDecision]=useState(null),[expanded,setExpanded]=useState(false);
+ const locked=useRef(false),alive=useRef(true);
+ useEffect(()=>{alive.current=true;return()=>{alive.current=false};},[]);
+ const propertyId=property?.id;
+ if(!propertyId)return null;
+ const dirty=JSON.stringify(options)!==reviewed;
+ const allowed=['Disponible','Reservado'].includes(info?.status||property.status);
+ const photos=(info?.assets||[]).filter(x=>x.kind==='photo'),plans=(info?.assets||[]).filter(x=>x.kind==='document');
+ const selected=options?.photoIds??photos.slice(0,24).map(x=>x.id);
+ async function api(action,payload={}){
+  const base=Platform.OS==='web'?'':ORIGIN;
+  const r=await fetch(base+'/api/ecard?showcase=manage',{method:'POST',headers:{Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},body:JSON.stringify({propertyId,action,...payload}),...(typeof globalThis.AbortSignal?.timeout==='function'?{signal:AbortSignal.timeout(24000)}:{})});
+  const data=await r.json().catch(()=>({}));if(!r.ok)throw Error(data.error||'No se pudo consultar el escaparate.');return data;
+ }
+ async function run(fn){
+  if(locked.current)return;locked.current=true;setBusy(true);setError(false);setNotice('');
+  try{await fn();}catch(e){if(alive.current){setError(true);setNotice(e.message||'No se pudo completar.');}}
+  finally{locked.current=false;if(alive.current)setBusy(false);}
+ }
+ function change(k,v){setOptions(prev=>({...prev,[k]:v}));setDecision(null);}
+ async function renderPreview(next){
+  const p=await api('preview',{options:next});
+  if(!alive.current)return;
+  setPreview(p);setReviewed(JSON.stringify(next));setDecision(null);if(p.notice)setNotice(p.notice);
+ }
+ function load(){setOpen(true);return run(async()=>{
+  const cfg=await api('read');if(!alive.current)return;
+  setInfo(cfg);setOptions(cfg.draft);
+  if(['Disponible','Reservado'].includes(cfg.status))await renderPreview(cfg.draft);
+ });}
+ function togglePhoto(id){
+  if(selected.includes(id))change('photoIds',selected.filter(v=>v!==id));
+  else if(selected.length>=24){setNotice('Puedes mostrar hasta 24 fotografías por escaparate.');}
+  else change('photoIds',[...selected,id]);
+ }
+ const field=(k,caption,multi=false,maxLength=350)=><View style={s.field}><Text style={s.label}>{caption}</Text><TextInput accessibilityLabel={caption} value={options[k]||''} editable={!busy} placeholder={k==='videoUrl'?'https://…':undefined} placeholderTextColor="#a1a1aa" onChangeText={v=>change(k,v)} style={[s.input,multi&&s.multi]} multiline={multi} maxLength={maxLength} autoCapitalize={k==='videoUrl'?'none':'sentences'}/></View>;
+ async function share(){
+  if(!isLink(info?.url))throw Error('Publica primero el escaparate.');
+  if(Platform.OS==='web'){
+   if(globalThis.navigator?.share){try{await navigator.share({title:options?.title||property.title,url:info.url});return;}catch(e){if(e.name==='AbortError')return;}}
+   if(globalThis.navigator?.clipboard){await navigator.clipboard.writeText(info.url);setNotice('Enlace copiado.');return;}
+   throw Error('Selecciona el enlace visible para copiarlo.');
+  }
+  await Share.share({title:options?.title||property.title,message:info.url});
+ }
+ return <View style={s.panel}><Text style={s.heading}>Escaparate ONE</Text><Text style={s.text}>Una página para este inmueble con tu identidad profesional. No se publica al generar.</Text>
+ {!open&&btn('Generar landing',load,{primary:true,disabled:busy})}
+ {open&&<><View style={s.row}>{btn('Cerrar editor',()=>{setOpen(false);setDecision(null);},{disabled:busy})}{!info&&btn('Volver a cargar',load,{disabled:busy})}</View>
+ {options&&info&&<>
+ <Text style={s.text}>{info.ownerHasProfile?'Marca tomada del Centro de Identidad y del perfil guardado.':'Guarda tu nombre en Perfil profesional antes de publicar.'}</Text>
+ {allowed&&<>
+ {field('title','Título público',false,160)}
+ {field('description','Descripción pública',true,2400)}
+ <View style={s.row}>{Object.keys(modeLabel).map(name=>{const k=keyToOption[name],disabled=busy||name==='logo'&&!info.canLogo||name==='phone'&&!info.canPhone||name==='email'&&!info.canEmail;return <View key={name}>{btn((options[k]?'✓ ':'')+modeLabel[name],()=>change(k,!options[k]),{disabled,selected:!!options[k]})}</View>})}</View>
+ {options.showAddress&&<Text style={s.alert}>La dirección quedará visible para cualquiera que tenga el enlace.</Text>}
+ <Text style={s.label}>Galería · {selected.length} fotos. La primera será la portada.</Text>
+ <View style={s.row}>{btn(expanded?'Ocultar selector':'Elegir fotos y portada',()=>setExpanded(!expanded),{disabled:busy})}{btn('Usar portada y galería de Cartera',()=>change('photoIds',null),{disabled:busy})}</View>
+ {expanded&&<View style={s.row}>{photos.map((a,i)=><View key={a.id} style={s.option}><Text style={s.text}>{a.name||'Foto '+(i+1)}</Text>{btn(selected.includes(a.id)?'Quitar foto':'Incluir foto',()=>togglePhoto(a.id),{disabled:busy,selected:selected.includes(a.id)})}{selected.includes(a.id)&&btn(selected[0]===a.id?'Portada actual':'Usar como portada',()=>change('photoIds',[a.id,...selected.filter(x=>x!==a.id)]),{disabled:busy||selected[0]===a.id})}</View>)}</View>}
+ {plans.length>0&&<><Text style={s.label}>Plano (PDF opcional)</Text><Text style={s.text}>Selecciona solo un plano autorizado para difusión. Los demás documentos siguen privados.</Text>
+ <View style={s.row}>{btn('Sin plano',()=>change('planId',''),{disabled:busy,selected:!options.planId})}{plans.map((a,i)=><View key={a.id}>{btn(a.name||'PDF '+(i+1),()=>change('planId',a.id),{disabled:busy,selected:options.planId===a.id})}</View>)}</View></>}
+ {field('videoUrl','Enlace al vídeo (YouTube, Vimeo o Canva)',false,600)}
+ <View style={s.row}>
+ {btn('Mejorar textos con IA',()=>run(async()=>{const r=await api('propose',{options});if(!alive.current)return;setOptions(r.options);if(r.usedAi){setReviewed('');setDecision(null);setNotice('Revisa el texto propuesto y vuelve a generar la vista previa.');}else setNotice('La IA no estuvo disponible. Se conservaron los textos actuales.');}),{disabled:busy})}
+ {btn('Actualizar vista previa',()=>run(()=>renderPreview(options)),{primary:true,disabled:busy})}
+ {btn('Guardar borrador',()=>run(async()=>{await api('save',{options});if(alive.current)setNotice('Borrador guardado de forma privada.');}),{disabled:busy})}
+ </View>
+ {!!preview&&(Platform.OS==='web'?React.createElement('iframe',{title:'Vista previa privada del escaparate',sandbox:'',referrerPolicy:'no-referrer',srcDoc:preview.html,style:{width:'100%',height:620,border:'1px solid #444',borderRadius:10,backgroundColor:'#fff'}}):
+ <View style={[s.nativePreview,{backgroundColor:preview.summary.brand.colors[1]}]}>{preview.summary.cover&&<Image source={{uri:preview.summary.cover}} style={{width:'100%',height:170}}/>}{preview.summary.logo&&<Image source={{uri:preview.summary.logo}} style={{width:110,height:55,backgroundColor:'#fff'}} resizeMode="contain"/>}<Text style={s.heading}>{preview.summary.title}</Text><Text style={s.text}>{[preview.summary.brand.company,preview.summary.area].filter(Boolean).join(' · ')}</Text><Text style={s.text}>{preview.summary.description}</Text><Text style={s.text}>Vista previa móvil simplificada · {preview.summary.photoCount} fotos.</Text></View>)}
+ {dirty&&<Text style={s.text}>Actualiza la vista previa antes de publicar estos ajustes.</Text>}
+ {btn(info.url?'Publicar actualización':'Publicar escaparate',()=>setDecision('publish'),{primary:true,disabled:busy||dirty||!preview||!selected.length||!info.ownerHasProfile})}
+ </>}
+ {!allowed&&<Text style={s.alert}>El inmueble ya no está disponible o reservado. El dominio no muestra su escaparate al público.</Text>}
+ {isLink(info.url)&&<><Text style={s.label}>Enlace publicado</Text><Text selectable style={s.text}>{info.url}</Text><View style={s.row}>{btn('Abrir página',()=>run(()=>Linking.openURL(info.url)),{disabled:busy})}{btn('Compartir enlace',()=>run(share),{primary:true,disabled:busy})}{btn('Retirar página',()=>setDecision('withdraw'),{disabled:busy})}</View></>}
+ {decision&&<View style={s.confirm}><Text style={s.label}>{decision==='publish'?'Cualquier persona con el enlace podrá ver la información y los archivos seleccionados. ¿Confirmas la publicación?':'Al retirar este escaparate, el enlace dejará de mostrar el inmueble. Podrás volver a publicarlo con la misma dirección.'}</Text><View style={s.row}>{btn(decision==='publish'?'Confirmar publicación':'Confirmar retirada',()=>run(async()=>{
+  const r=await api(decision,{options,confirm:true});if(!alive.current)return;
+  setInfo(v=>({...v,url:r.url??null,publishedAt:r.publishedAt??null}));setDecision(null);
+  setNotice(decision==='publish'?'Escaparate publicado. Ya puedes compartir el enlace.':'Escaparate retirado. El borrador se conserva.');
+ }),{primary:true,disabled:busy})}{btn('Cancelar',()=>setDecision(null),{disabled:busy})}</View></View>}
+ </>}</>}
+ {busy&&<Text style={s.text}>Preparando…</Text>}{!!notice&&<Text accessibilityLiveRegion="polite" style={error?s.alert:s.text}>{notice}</Text>}
+ </View>;
+}
+const s=StyleSheet.create({panel:{backgroundColor:'#19191f',borderColor:'#3c3b46',borderRadius:13,borderWidth:1,padding:12,gap:11},heading:{color:'#fff',fontSize:18,fontWeight:'800'},text:{color:'#e4e3e9',lineHeight:20},label:{color:'#fff',fontWeight:'700'},alert:{color:'#ffadba',lineHeight:20},field:{gap:6},input:{color:'#fff',backgroundColor:'#121217',borderColor:'#3c3b46',borderWidth:1,borderRadius:8,minHeight:44,padding:10},multi:{minHeight:99,textAlignVertical:'top'},row:{flexDirection:'row',flexWrap:'wrap',gap:7},button:{backgroundColor:'#303038',padding:10,borderRadius:8,alignSelf:'flex-start',minHeight:42,justifyContent:'center'},buttonText:{color:'#fff',fontWeight:'700'},primary:{backgroundColor:'#cd1839'},disabled:{opacity:.43},option:{gap:4,padding:8,borderRadius:8,borderWidth:1,borderColor:'#40404a',maxWidth:220},confirm:{backgroundColor:'#34202a',padding:10,borderRadius:8,gap:9},nativePreview:{padding:12,borderRadius:9,gap:7}});

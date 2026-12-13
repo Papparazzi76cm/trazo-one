@@ -321,6 +321,14 @@
       ]
     },
     {
+      "src": "^/inmueble/([a-z0-9][a-z0-9-]{9,89})/media/(foto-[0-9]{1,2}|plano|logo)/?$",
+      "dest": "/api/ecard?showcase=media&slug=$1&slot=$2"
+    },
+    {
+      "src": "^/inmueble/([a-z0-9][a-z0-9-]{9,89})/?$",
+      "dest": "/api/ecard?showcase=view&slug=$1"
+    },
+    {
       "src": "^/card/([^/]+)$",
       "dest": "/api/ecard?slug=$1"
     },
