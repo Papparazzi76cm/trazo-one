@@ -47,11 +47,11 @@ function mock(t,{existing=null,status='Disponible'}={}){
  });return {writes,calls};
 }
 test('saving draft is private; publish needs explicit approval and keeps stable URL',async t=>{
- const prev={draft:{},published_at:'2026-01-01',slug:'casa-centro-a123456789'};
+ const prev={draft:{},published_at:'2026-01-01',slug:'inmueble-4e8d65602b2d491d8cfd545145d6fa9b'};
  const {writes}=mock(t,{existing:prev}),req={method:'POST',headers:{authorization:'Bearer fixture'},query:{showcase:'manage'}};
  let r=response();await handler({...req,body:{action:'save',propertyId:p,options:{title:'Borrador'}}},r);assert.equal(r.code,200);assert.ok(!Object.hasOwn(writes[0],'published_snapshot'));
  r=response();await handler({...req,body:{action:'publish',propertyId:p}},r);assert.equal(r.code,400);assert.equal(writes.length,1);
- r=response();await handler({...req,body:Buffer.from(JSON.stringify({action:'publish',propertyId:p,confirm:true,options:{title:'Confirmado',showLogo:true}}))},r);assert.equal(r.code,200);assert.match(r.body.url,/casa-centro-a123456789$/);assert.equal(writes[1].published_snapshot.title,'Confirmado');
+ r=response();await handler({...req,body:Buffer.from(JSON.stringify({action:'publish',propertyId:p,confirm:true,options:{title:'Confirmado',showLogo:true}}))},r);assert.equal(r.code,200);assert.match(r.body.url,/inmueble-4e8d65602b2d491d8cfd545145d6fa9b$/);assert.equal(writes[1].published_snapshot.title,'Confirmado');
  r=response();await handler({...req,body:{action:'withdraw',propertyId:p}},r);assert.equal(r.code,200);assert.equal(writes[2].published_snapshot,null);assert.equal(writes[2].published_at,null);
 });
 test('public route renders only published snapshot and validates media ownership',async t=>{
@@ -60,7 +60,7 @@ test('public route renders only published snapshot and validates media ownership
  const snapshot=M.prepareSnapshot(property,profile,{},assets,{title:'Ficha publicada'});
  const row={property_id:p,user_id:a,published_snapshot:{...snapshot,photoPaths:[assets[1].path,b+'/'+p+'/stolen.jpg']},draft:{title:'borrador secreto'}};
  const {writes}=mock(t,{existing:row});
- const req={method:'GET',headers:{},query:{showcase:'view',slug:'casa-centro-a123456789'}};
+ const req={method:'GET',headers:{},query:{showcase:'view',slug:'inmueble-4e8d65602b2d491d8cfd545145d6fa9b'}};
  let r=response();await handler(req,r);assert.equal(r.code,200);assert.ok(r.body.includes('Ficha publicada'));assert.ok(!r.body.includes('borrador secreto'));assert.ok(!r.body.includes('stolen.jpg'));assert.equal(r.headers['Cache-Control'],'private, no-store');assert.equal(writes.length,0);
  r=response();await handler({...req,query:{...req.query,showcase:'media',slot:'foto-1'}},r);assert.equal(r.code,302);assert.match(r.headers.Location,/^https:\/\/ujdddpoxzckebuxwhiak\.supabase\.co\/storage\/v1\/object\/sign\/property-media\//);
  r=response();await handler({...req,query:{...req.query,showcase:'media',slot:'foto-2'}},r);assert.equal(r.code,404);
@@ -74,13 +74,34 @@ test('an unpublished or inactive property does not expose a snapshot or asset',a
  const previous=process.env.SUPABASE_SHOWCASE_SERVICE_KEY;process.env.SUPABASE_SHOWCASE_SERVICE_KEY='sb_secret_fixture';
  t.after(()=>previous===undefined?delete process.env.SUPABASE_SHOWCASE_SERVICE_KEY:process.env.SUPABASE_SHOWCASE_SERVICE_KEY=previous);
  mock(t,{status:'Vendido',existing:{property_id:p,user_id:a,published_snapshot:M.prepareSnapshot(property,profile,{},assets,{title:'Antes'})}});
- const r=response();await handler({method:'GET',headers:{},query:{showcase:'view',slug:'casa-centro-a123456789'}},r);
+ const r=response();await handler({method:'GET',headers:{},query:{showcase:'view',slug:'inmueble-4e8d65602b2d491d8cfd545145d6fa9b'}},r);
  assert.equal(r.code,404);assert.ok(!r.body.includes('Antes'));
 });
 test('authorized YouTube and Vimeo videos embed without turning other sites into arbitrary frames',()=>{
  const make=videoUrl=>M.publicView({title:'Vídeo de prueba',videoUrl,brand:{}},a,p);
- const live=render(make('https://youtu.be/AbC124x12_0'),{},{slug:'casa-centro-a123456789'});
+ const live=render(make('https://youtu.be/AbC124x12_0'),{},{slug:'inmueble-4e8d65602b2d491d8cfd545145d6fa9b'});
  assert.match(live,/<iframe[^>]+https:\/\/www.youtube-nocookie.com\/embed\/AbC124x12_0/);
  assert.doesNotMatch(render(make('https://canva.link/a123'),{},{}),/<iframe/);
  assert.doesNotMatch(render(make('https://vimeo.com/9123456'),{},{preview:true}),/<iframe/);
+});
+
+test('new and previously saved draft URLs use stable independent identifiers',async t=>{
+ const row={draft:{},published_at:null,slug:'legacy-placeholder-0000'};
+ const {writes}=mock(t,{existing:row});
+ const req={method:'POST',headers:{authorization:'Bearer fixture'},query:{showcase:'manage'}};
+ let r=response();await handler({...req,body:{action:'save',propertyId:p,options:{showAddress:false}}},r);
+ const opaque=writes[0].slug;assert.ok(M.SLUG.test(opaque));assert.notEqual(opaque,M.makeSlug());assert.equal(r.body.url,null);
+ Object.assign(row,writes[0]);
+ r=response();await handler({...req,body:{action:'publish',propertyId:p,confirm:true,options:{showAddress:false}}},r);
+ assert.equal(r.code,200);assert.equal(r.body.url,'https://one.trazo.digital/inmueble/'+opaque);
+ assert.ok(!Object.hasOwn(writes[1],'slug'));assert.equal(writes[1].published_snapshot.address,'');
+ const html=render(writes[1].published_snapshot,{photos:['/inmueble/'+opaque+'/media/foto-1']},{slug:opaque});
+ assert.match(html,new RegExp('property="og:url" content="https://one.trazo.digital/inmueble/'+opaque+'"'));
+ assert.match(html,new RegExp('/inmueble/'+opaque+'/media/foto-1'));
+ assert.ok(!html.includes(property.address));
+});
+test('public routing rejects a non-opaque identifier before querying data',async t=>{
+ const {calls}=mock(t);const r=response();
+ await handler({method:'GET',headers:{},query:{showcase:'view',slug:'legacy-placeholder-0000'}},r);
+ assert.equal(r.code,404);assert.equal(calls.length,0);
 });
