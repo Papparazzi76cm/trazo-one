@@ -58,3 +58,14 @@ test('scope the private evidence upload and signing gateway to its dedicated buc
  assert.equal(cloud.backendUrl('/storage/v1/object/sign/commercial-evidence/test/deal/file.pdf'),'/backend/storage/v1/object/sign/commercial-evidence/test/deal/file.pdf');
  assert.equal(cloud.backendUrl('/storage/v1/object/one-media/test/photo.jpg'),provider+'/storage/v1/object/one-media/test/photo.jpg');
 });
+test('private marketing asset gateway never forwards session cookies upstream',async t=>{
+ const {cloud,calls}=await fixture(t,'one.trazo.digital');
+ const path='/storage/v1/object/sign/marketing-media/fixture/demo.png';
+ await cloud.request(path,'fixture','POST',{expiresIn:60});
+ assert.equal(calls[0][0],'/backend'+path);
+ assert.equal(calls[0][1].credentials,'omit');
+ for(const route of cfg.routes.filter(r=>r.src?.startsWith('^/backend/storage/')&&r.src.includes('marketing-media'))){
+  assert.ok(route.transforms.some(x=>x.type==='request.headers'&&x.op==='delete'&&x.target.key==='cookie'));
+  assert.ok(route.headers['Cache-Control'].includes('no-store'));
+ }
+});

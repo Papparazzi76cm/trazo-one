@@ -6,7 +6,7 @@ import Profile from './src/Profile';
 import Clients from './src/Clients';
 import DealDesk from './src/commercial/DealDesk';
 import Properties from './src/Properties';
-import MarketingStudio from './src/MarketingStudio';
+import MarketingHub from './src/MarketingHub';
 import PhotoStudio from './src/PhotoStudio';
 import VideoStudio from './src/VideoStudio';
 const quickTitles={leads:[],agenda:['Llamada de seguimiento','Visita a inmueble','Reunión con propietario','Firma de contrato','Prospección'],field:['Cartel de venta','Cartel de alquiler','Terreno','Edificio','Posible captación'],properties:['Casa','Apartamento','Terreno','Local comercial','Oficina','Depósito']};
@@ -21,7 +21,9 @@ export default function App(){return <StartupBoundary><MainApp/></StartupBoundar
 function MainApp(){
  const [commercialEntry,setCommercialEntry]=useState({id:null,section:'summary'});
  const openCommercial=(id=null,section='summary')=>{setCommercialEntry({id,section});go('Expedientes');};
- const [studioMode,setStudioMode]=useState('Marketing');const mainScrollRef=useRef(null),scrollMetrics=useRef({offset:0,height:0});
+ const [studioMode,setStudioMode]=useState('Marketing');
+ const [marketingContext,setMarketingContext]=useState({propertyId:null,area:'properties'});
+ const openMarketing=(propertyId=null,area='properties')=>{setMarketingContext({propertyId,area});setStudioMode('Marketing');go('Estudio');};const mainScrollRef=useRef(null),scrollMetrics=useRef({offset:0,height:0});
  const [session,setSession]=useState(null),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[busy,setBusy]=useState(false),[notice,setNotice]=useState('');
  async function authenticate(register){if(busy)return;setBusy(true);setNotice('');try{const result=await (register?cloud.signup(email.trim(),password):cloud.login(email.trim(),password));setPassword('');if(!result.access_token){setNotice('Revisa tu correo para confirmar la cuenta y después inicia sesión.');return}setSession(result)}catch(e){setNotice(e.message)}finally{setBusy(false)}}
  async function signout(){try{await cloud.logout(session.access_token)}catch(e){setNotice('Sesión local cerrada; no se pudo revocar en el servidor.')}finally{setSession(null);setData(initial);setReady(false);setDraft('');setDetail('');setPhoto(null);setGps(null);setAudio(null);setTab('Inicio')}}
@@ -49,11 +51,11 @@ function MainApp(){
  {tab==='Clientes'&&<Clients properties={data.properties} session={session} rows={data.leads} onReload={async()=>setData(await cloud.load(session))}/>}
  {tab==='Agenda'&&<>{input('agenda','Nueva actividad','Fecha, hora y descripción')}{list('agenda')}</>}
  {tab==='Cuaderno de prospección'&&<>{input('field','Nueva oportunidad','Observaciones')}{list('field')}</>}
- {tab==='Cartera'&&<Properties scrollRef={mainScrollRef} scrollMetrics={scrollMetrics} session={session} rows={data.properties} clients={data.leads} onReload={async()=>setData(await cloud.load(session))}/>}
+ {tab==='Cartera'&&<Properties scrollRef={mainScrollRef} scrollMetrics={scrollMetrics} session={session} rows={data.properties} clients={data.leads} onMarketing={p=>openMarketing(p.id,'properties')} onReload={async()=>setData(await cloud.load(session))}/>}
  {tab==='Chats'&&<><View style={s.hero}><Text style={s.cardTitle}>WhatsApp AI</Text><Text style={s.muted}>Sin conexión a Meta. Los modos son una configuración de demostración y no envían mensajes.</Text></View>{['Manual','Copiloto','Autónomo'].map(m=><TouchableOpacity key={m} style={s.card} onPress={()=>setMode(m)}><Text style={s.cardTitle}>{mode===m?'● ':'○ '}{m}</Text></TouchableOpacity>)}</>}
- {tab==='Estudio'&&<><View style={s.wrap}>{['Marketing','Fotografía','Vídeo','Mercado'].map(t=><View key={t}>{button(t,()=>setStudioMode(t),studioMode===t)}</View>)}</View>{studioMode==='Marketing'&&<MarketingStudio session={session} properties={data.properties}/ >}{studioMode==='Fotografía'&&<PhotoStudio session={session} properties={data.properties} onReload={async()=>setData(await cloud.load(session))}/ >}{studioMode==='Vídeo'&&<VideoStudio session={session} properties={data.properties}/>}{studioMode==='Mercado'&&<View style={s.card}><Text style={s.cardTitle}>Análisis comparativo de mercado</Text><Text style={s.muted}>Guarda comparables, ajustes y rango de valoración en el expediente del propietario.</Text>{button('Abrir captación y ACM',()=>openCommercial(null,'capture'),true)}</View>}</>}
+ {tab==='Estudio'&&<><View style={s.wrap}>{['Marketing','Fotografía','Vídeo','Mercado'].map(t=><View key={t}>{button(t,()=>setStudioMode(t),studioMode===t)}</View>)}</View>{studioMode==='Marketing'&&<MarketingHub key={session.user.id+':'+(marketingContext.propertyId||'all')+':'+marketingContext.area} session={session} properties={data.properties} initialArea={marketingContext.area} initialProperty={marketingContext.propertyId}/>}{studioMode==='Fotografía'&&<PhotoStudio session={session} properties={data.properties} onReload={async()=>setData(await cloud.load(session))}/ >}{studioMode==='Vídeo'&&<VideoStudio session={session} properties={data.properties}/>}{studioMode==='Mercado'&&<View style={s.card}><Text style={s.cardTitle}>Análisis comparativo de mercado</Text><Text style={s.muted}>Guarda comparables, ajustes y rango de valoración en el expediente del propietario.</Text>{button('Abrir captación y ACM',()=>openCommercial(null,'capture'),true)}</View>}</>}
  {tab==='Perfil profesional'&&<Profile key={session.user.id} session={session}/>}
- {tab==='Más'&&<>{['Perfil profesional','Expedientes','Clientes','Cuaderno de prospección','Cartera'].map(t=><View key={t}>{card(t,'Abrir módulo',()=>t==='Expedientes'?openCommercial():go(t))}</View>)}<View style={s.card}><Text style={s.cardTitle}>Cuenta profesional · v0.2</Text><Text style={s.muted}>{session.user.email}</Text>{button('Cerrar sesión',signout)}</View></>}
+ {tab==='Más'&&<>{['Perfil profesional','Expedientes','Clientes','Cuaderno de prospección','Cartera','Marketing'].map(t=><View key={t}>{card(t,'Abrir módulo',()=>t==='Expedientes'?openCommercial():t==='Marketing'?openMarketing():go(t))}</View>)}<View style={s.card}><Text style={s.cardTitle}>Cuenta profesional · v0.2</Text><Text style={s.muted}>{session.user.email}</Text>{button('Cerrar sesión',signout)}</View></>}
  </>}
  </ScrollView><View style={s.nav}>{tabs.map(t=><TouchableOpacity key={t} onPress={()=>go(t)} style={s.navItem}><Text style={{color:tab===t?'#ff3046':'#a1a1aa',fontWeight:'700',fontSize:12}}>{t}</Text></TouchableOpacity>)}</View></SafeAreaView>
 }
