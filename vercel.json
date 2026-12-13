@@ -1,63 +1,187 @@
 {
-  "rewrites": [
+  "routes": [
     {
-      "source": "/backend/auth/v1/token",
-      "destination": "https://ujdddpoxzckebuxwhiak.supabase.co/auth/v1/token"
-    },
-    {
-      "source": "/backend/auth/v1/signup",
-      "destination": "https://ujdddpoxzckebuxwhiak.supabase.co/auth/v1/signup"
-    },
-    {
-      "source": "/backend/auth/v1/logout",
-      "destination": "https://ujdddpoxzckebuxwhiak.supabase.co/auth/v1/logout"
-    },
-    {
-      "source": "/backend/auth/v1/user",
-      "destination": "https://ujdddpoxzckebuxwhiak.supabase.co/auth/v1/user"
-    },
-    {
-      "source": "/backend/rest/v1/:path*",
-      "destination": "https://ujdddpoxzckebuxwhiak.supabase.co/rest/v1/:path*"
-    },
-    {
-      "source": "/card/:slug",
-      "destination": "/api/ecard?slug=:slug"
-    },
-    {
-      "source": "/inicio",
-      "destination": "/inicio.html"
-    },
-    {
-      "source": "/privacidad",
-      "destination": "/privacidad.html"
-    },
-    {
-      "source": "/terminos",
-      "destination": "/terminos.html"
-    },
-    {
-      "source": "/datos",
-      "destination": "/datos.html"
-    }
-  ],
-  "headers": [
-    {
-      "source": "/backend/:path*",
-      "headers": [
+      "src": "^/backend/auth/v1/token$",
+      "dest": "https://ujdddpoxzckebuxwhiak.supabase.co/auth/v1/token",
+      "headers": {
+        "Cache-Control": "private, no-store",
+        "CDN-Cache-Control": "no-store",
+        "Vercel-CDN-Cache-Control": "no-store"
+      },
+      "transforms": [
         {
-          "key": "Cache-Control",
-          "value": "private, no-store"
+          "type": "request.headers",
+          "op": "delete",
+          "target": {
+            "key": "cookie"
+          }
         },
         {
-          "key": "CDN-Cache-Control",
-          "value": "no-store"
+          "type": "request.headers",
+          "op": "delete",
+          "target": {
+            "key": "x-vercel-protection-bypass"
+          }
         },
         {
-          "key": "Vercel-CDN-Cache-Control",
-          "value": "no-store"
+          "type": "request.headers",
+          "op": "delete",
+          "target": {
+            "key": "x-vercel-trusted-oidc-idp-token"
+          }
         }
       ]
+    },
+    {
+      "src": "^/backend/auth/v1/signup$",
+      "dest": "https://ujdddpoxzckebuxwhiak.supabase.co/auth/v1/signup",
+      "headers": {
+        "Cache-Control": "private, no-store",
+        "CDN-Cache-Control": "no-store",
+        "Vercel-CDN-Cache-Control": "no-store"
+      },
+      "transforms": [
+        {
+          "type": "request.headers",
+          "op": "delete",
+          "target": {
+            "key": "cookie"
+          }
+        },
+        {
+          "type": "request.headers",
+          "op": "delete",
+          "target": {
+            "key": "x-vercel-protection-bypass"
+          }
+        },
+        {
+          "type": "request.headers",
+          "op": "delete",
+          "target": {
+            "key": "x-vercel-trusted-oidc-idp-token"
+          }
+        }
+      ]
+    },
+    {
+      "src": "^/backend/auth/v1/logout$",
+      "dest": "https://ujdddpoxzckebuxwhiak.supabase.co/auth/v1/logout",
+      "headers": {
+        "Cache-Control": "private, no-store",
+        "CDN-Cache-Control": "no-store",
+        "Vercel-CDN-Cache-Control": "no-store"
+      },
+      "transforms": [
+        {
+          "type": "request.headers",
+          "op": "delete",
+          "target": {
+            "key": "cookie"
+          }
+        },
+        {
+          "type": "request.headers",
+          "op": "delete",
+          "target": {
+            "key": "x-vercel-protection-bypass"
+          }
+        },
+        {
+          "type": "request.headers",
+          "op": "delete",
+          "target": {
+            "key": "x-vercel-trusted-oidc-idp-token"
+          }
+        }
+      ]
+    },
+    {
+      "src": "^/backend/auth/v1/user$",
+      "dest": "https://ujdddpoxzckebuxwhiak.supabase.co/auth/v1/user",
+      "headers": {
+        "Cache-Control": "private, no-store",
+        "CDN-Cache-Control": "no-store",
+        "Vercel-CDN-Cache-Control": "no-store"
+      },
+      "transforms": [
+        {
+          "type": "request.headers",
+          "op": "delete",
+          "target": {
+            "key": "cookie"
+          }
+        },
+        {
+          "type": "request.headers",
+          "op": "delete",
+          "target": {
+            "key": "x-vercel-protection-bypass"
+          }
+        },
+        {
+          "type": "request.headers",
+          "op": "delete",
+          "target": {
+            "key": "x-vercel-trusted-oidc-idp-token"
+          }
+        }
+      ]
+    },
+    {
+      "src": "^/backend/rest/v1/(.*)$",
+      "dest": "https://ujdddpoxzckebuxwhiak.supabase.co/rest/v1/$1",
+      "headers": {
+        "Cache-Control": "private, no-store",
+        "CDN-Cache-Control": "no-store",
+        "Vercel-CDN-Cache-Control": "no-store"
+      },
+      "transforms": [
+        {
+          "type": "request.headers",
+          "op": "delete",
+          "target": {
+            "key": "cookie"
+          }
+        },
+        {
+          "type": "request.headers",
+          "op": "delete",
+          "target": {
+            "key": "x-vercel-protection-bypass"
+          }
+        },
+        {
+          "type": "request.headers",
+          "op": "delete",
+          "target": {
+            "key": "x-vercel-trusted-oidc-idp-token"
+          }
+        }
+      ]
+    },
+    {
+      "src": "^/card/([^/]+)$",
+      "dest": "/api/ecard?slug=$1"
+    },
+    {
+      "src": "^/inicio$",
+      "dest": "/inicio.html"
+    },
+    {
+      "src": "^/privacidad$",
+      "dest": "/privacidad.html"
+    },
+    {
+      "src": "^/terminos$",
+      "dest": "/terminos.html"
+    },
+    {
+      "src": "^/datos$",
+      "dest": "/datos.html"
+    },
+    {
+      "handle": "filesystem"
     }
   ]
 }

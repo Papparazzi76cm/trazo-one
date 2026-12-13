@@ -24,6 +24,8 @@ test('Vercel previews use the same gateway as production', async t=>{
  const {cloud,calls}=await fixture(t,'trazo-example12-trazodigital.vercel.app');
  await cloud.login('fixture@example.test','fixture');
  assert.equal(calls[0][0],'/backend/auth/v1/token?grant_type=password');
+ assert.equal(calls[0][1].credentials,'same-origin');
+ assert.equal(calls[0][1].redirect,'error');
 });
 test('native and unrecognized hosts keep the existing provider URL', async t=>{
  const {cloud,calls}=await fixture(t,'unrelated.example');
@@ -36,8 +38,17 @@ test('provider validation stays visible instead of being treated as a network fa
  const {cloud}=await fixture(t,'one.trazo.digital',()=>Response.json({msg:'Invalid login credentials'},{status:400}));
  await assert.rejects(cloud.login('fixture@example.test','fixture'),/Invalid login credentials/);
 });
-test('web routing does not proxy administrative auth paths or cache responses', ()=>{
- const paths=cfg.rewrites.filter(r=>r.source.startsWith('/backend/'));
- assert.deepEqual(paths.map(x=>[x.source,x.destination]),['/auth/v1/token','/auth/v1/signup','/auth/v1/logout','/auth/v1/user','/rest/v1/:path*'].map(route=>['/backend'+route,provider+route]));
- assert.ok(cfg.headers[0].headers.every(h=>h.value.includes('no-store')));
+test('gateway routes preserve provider paths and strip preview session cookies upstream', ()=>{
+ const paths=cfg.routes.filter(r=>r.src?.startsWith('^/backend/'));
+ for(const path of ['/auth/v1/token','/auth/v1/signup','/auth/v1/logout','/auth/v1/user','/rest/v1/leads']){
+  const route=paths.find(r=>new RegExp(r.src).test('/backend'+path));
+  assert.equal(('/backend'+path).replace(new RegExp(route.src),route.dest),provider+path);
+  assert.ok(Object.values(route.headers).every(value=>value.includes('no-store')));
+  assert.ok(route.transforms.some(t=>t.type==='request.headers'&&t.op==='delete'&&t.target.key==='cookie'));
+ }
+ assert.ok(!paths.some(r=>new RegExp(r.src).test('/backend/auth/v1/admin/users')));
+ for(const page of ['inicio','privacidad','terminos','datos']){
+  assert.equal(cfg.routes.find(r=>r.src==='^/'+page+'$').dest,'/'+page+'.html');
+ }
+ assert.deepEqual(cfg.routes.at(-1),{handle:'filesystem'});
 });

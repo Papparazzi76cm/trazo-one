@@ -12,9 +12,10 @@ function usesWebGateway(path){
 export async function request(path,token,method='GET',body,extra={}){
  const gateway=usesWebGateway(path);
  const target=(gateway?'/backend':URL)+path;
+ const protectedPreview=gateway&&/^trazo-(?:one-)?[a-z0-9-]+-trazodigital\.vercel\.app$/.test(globalThis.location.hostname);
  let res,raw;
  try{
-  res=await fetch(target,{method,...(gateway?{credentials:'omit'}:{}),headers:{apikey:KEY,...(token?{Authorization:'Bearer '+token}:{}),'Content-Type':'application/json',...extra},...(body!==undefined?{body:JSON.stringify(body)}:{})});
+  res=await fetch(target,{method,...(gateway?{credentials:protectedPreview?'same-origin':'omit',redirect:'error'}:{}),headers:{apikey:KEY,...(token?{Authorization:'Bearer '+token}:{}),'Content-Type':'application/json',...extra},...(body!==undefined?{body:JSON.stringify(body)}:{})});
   raw=await res.text();
  }catch(e){
   throw Error('No se pudo conectar con TRAZO ONE. Comprueba tu conexión e inténtalo de nuevo.');
