@@ -52,3 +52,9 @@ test('gateway routes preserve provider paths and strip preview session cookies u
  }
  assert.deepEqual(cfg.routes.at(-1),{handle:'filesystem'});
 });
+test('scope the private evidence upload and signing gateway to its dedicated bucket', async t=>{
+ const {cloud}=await fixture(t,'one.trazo.digital');
+ assert.equal(cloud.backendUrl('/storage/v1/object/commercial-evidence/test/deal/file.pdf'),'/backend/storage/v1/object/commercial-evidence/test/deal/file.pdf');
+ assert.equal(cloud.backendUrl('/storage/v1/object/sign/commercial-evidence/test/deal/file.pdf'),'/backend/storage/v1/object/sign/commercial-evidence/test/deal/file.pdf');
+ assert.equal(cloud.backendUrl('/storage/v1/object/one-media/test/photo.jpg'),provider+'/storage/v1/object/one-media/test/photo.jpg');
+});
