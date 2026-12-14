@@ -158,7 +158,7 @@ export default function PropertyBatchImport({session,onRemember,onReload,onView,
   {entries&&<>
    <Text accessibilityLiveRegion="polite" style={s.text}>{entries.length} enlaces · {count('created')} creadas · {count('duplicate')} existentes · {failed.length} con error · {pending.length+count('running')} pendientes</Text>
    {!!info&&<Text style={s.small}>{info}</Text>}
-   <TouchableOpacity accessibilityRole="checkbox" accessibilityState={{checked:withPhotos,disabled:running}} disabled={running} onPress={()=>setWithPhotos(v=>!v)} style={s.button}><Text style={s.text}>{withPhotos?'✓ ':''}Importar fotos del anuncio</Text></TouchableOpacity>
+   <TouchableOpacity accessibilityRole="checkbox" accessibilityLabel="Importar fotos del anuncio" aria-checked={withPhotos} accessibilityState={{checked:withPhotos,disabled:running}} disabled={running} onPress={()=>setWithPhotos(v=>!v)} style={s.button}><Text style={s.text}>{withPhotos?'✓ ':''}Importar fotos del anuncio</Text></TouchableOpacity>
    <Text style={s.small}>Usa solo fotos que tengas permiso de incorporar. Si la ficha ya existe, se conserva y solo se completa su galería. Mantén esta pantalla abierta durante el lote.</Text>
    <View style={s.row}>
     {running?<Button label={pausing?'Pausando…':'Pausar'} disabled={pausing} action={()=>{stop.current=true;setPausing(true);}}/>:
@@ -178,7 +178,7 @@ export default function PropertyBatchImport({session,onRemember,onReload,onView,
    {!!e.error&&<Text style={[s.small,s.error]}>{e.error}</Text>}
    {e.photoRunning&&<Text style={s.small}>Guardando fotos…</Text>}
    {e.photoResult?.empty&&<Text style={s.small}>El portal no entregó fotos utilizables.</Text>}
-   {e.photoResult&&!e.photoResult.empty&&<Text style={s.small}>{e.photoResult.saved} fotos añadidas · {e.photoResult.existing} ya guardadas{e.photoResult.failed?' · '+e.photoResult.failed+' pendientes':''}{e.photoResult.error?' · '+e.photoResult.error:''}</Text>}
+   {e.photoResult&&!e.photoResult.empty&&<Text style={s.small}>{e.photoResult.saved} {e.photoResult.saved===1?'foto añadida':'fotos añadidas'} · {e.photoResult.existing} {e.photoResult.existing===1?'ya guardada':'ya guardadas'}{e.photoResult.failed?' · '+e.photoResult.failed+(e.photoResult.failed===1?' pendiente':' pendientes'):''}{e.photoResult.error?' · '+e.photoResult.error:''}</Text>}
    {e.row&&!running&&<Button label="Ver ficha" action={()=>onView(e.row)}/>}
   </View>)}
   <Button label="Cerrar importador" disabled={running||reading} action={onClose}/>
