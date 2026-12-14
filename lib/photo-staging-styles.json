@@ -1,0 +1,32 @@
+{
+  "modern": {
+    "label": "Moderno",
+    "description": "Líneas limpias y tonos neutros.",
+    "prompt": "Muebles contemporáneos de líneas limpias, tapicería neutra y acentos sobrios de metal."
+  },
+  "nordic": {
+    "label": "Nórdico",
+    "description": "Madera clara, blanco cálido y textiles suaves.",
+    "prompt": "Muebles escandinavos ligeros de madera clara, textiles naturales y blancos cálidos."
+  },
+  "minimal": {
+    "label": "Minimalista",
+    "description": "Pocas piezas y una paleta serena.",
+    "prompt": "El mínimo de muebles útiles, formas sencillas, tonos serenos y casi ningún adorno."
+  },
+  "classic": {
+    "label": "Clásico contemporáneo",
+    "description": "Piezas elegantes y detalles discretos.",
+    "prompt": "Piezas de proporciones clásicas con líneas actuales, tapicería refinada y accesorios discretos."
+  },
+  "industrial": {
+    "label": "Industrial",
+    "description": "Metal oscuro y madera, sin alterar los acabados.",
+    "prompt": "Mobiliario independiente de metal oscuro y madera, con detalles textiles sobrios. No simules ladrillo, hormigón ni otros acabados arquitectónicos."
+  },
+  "organic": {
+    "label": "Orgánico",
+    "description": "Fibras naturales, tonos tierra y formas curvas.",
+    "prompt": "Mobiliario exento con formas curvas, fibras naturales, textiles en tonos tierra y plantas de interior discretas si hay espacio."
+  }
+}
