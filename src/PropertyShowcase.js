@@ -5,8 +5,8 @@ const isLink=v=>typeof v==='string'&&v.startsWith(ORIGIN+'/inmueble/');
 const modeLabel={price:'Mostrar precio',address:'Mostrar dirección exacta',phone:'Mostrar teléfono profesional',email:'Mostrar correo profesional',logo:'Mostrar logotipo'};
 const keyToOption={price:'showPrice',address:'showAddress',phone:'showPhone',email:'showEmail',logo:'showLogo'};
 const btn=(title,onPress,{primary=false,disabled=false,selected}={})=><Pressable accessibilityRole="button" accessibilityState={{disabled,...(selected===undefined?{}:{selected})}} disabled={disabled} onPress={onPress} style={[s.button,primary&&s.primary,disabled&&s.disabled]}><Text style={s.buttonText}>{title}</Text></Pressable>;
-export default function PropertyShowcase({session,property}){
- const [open,setOpen]=useState(false),[info,setInfo]=useState(null),[options,setOptions]=useState(null),[preview,setPreview]=useState(null),[reviewed,setReviewed]=useState(''),[busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[error,setError]=useState(false),[decision,setDecision]=useState(null),[expanded,setExpanded]=useState(false);
+export default function PropertyShowcase({session,property,mediaAssets=[]}){
+ const [open,setOpen]=useState(false),[info,setInfo]=useState(null),[options,setOptions]=useState(null),[preview,setPreview]=useState(null),[reviewed,setReviewed]=useState(''),[busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[error,setError]=useState(false),[decision,setDecision]=useState(null),[expanded,setExpanded]=useState(false),[planExpanded,setPlanExpanded]=useState(false);
  const locked=useRef(false),alive=useRef(true);
  useEffect(()=>{alive.current=true;return()=>{alive.current=false};},[]);
  const propertyId=property?.id;
@@ -15,6 +15,8 @@ export default function PropertyShowcase({session,property}){
  const allowed=['Disponible','Reservado'].includes(info?.status||property.status);
  const photos=(info?.assets||[]).filter(x=>x.kind==='photo'),plans=(info?.assets||[]).filter(x=>x.kind==='document');
  const selected=options?.photoIds??photos.slice(0,24).map(x=>x.id);
+ const thumbs=new Map(mediaAssets.filter(a=>a.kind==='photo'&&a.property_id===propertyId&&a.url).map(a=>[a.id,a.url]));
+ const selectedPlan=info?.assets?.find(a=>a.id===options?.planId);
  async function api(action,payload={}){
   const base=Platform.OS==='web'?'':ORIGIN;
   const r=await fetch(base+'/api/ecard?showcase=manage',{method:'POST',headers:{Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},body:JSON.stringify({propertyId,action,...payload}),...(typeof globalThis.AbortSignal?.timeout==='function'?{signal:AbortSignal.timeout(24000)}:{})});
@@ -64,10 +66,19 @@ export default function PropertyShowcase({session,property}){
  <Text style={s.label}>Galería · {selected.length} fotos. La primera será la portada.</Text>
  <View style={s.row}>{btn(expanded?'Ocultar selector':'Elegir fotos y portada',()=>setExpanded(!expanded),{disabled:busy})}{btn('Usar portada y galería de Cartera',()=>change('photoIds',null),{disabled:busy})}</View>
  {expanded&&<View style={s.row}>{photos.map((a,i)=><View key={a.id} style={s.option}><Text style={s.text}>{a.name||'Foto '+(i+1)}</Text>{btn(selected.includes(a.id)?'Quitar foto':'Incluir foto',()=>togglePhoto(a.id),{disabled:busy,selected:selected.includes(a.id)})}{selected.includes(a.id)&&btn(selected[0]===a.id?'Portada actual':'Usar como portada',()=>change('photoIds',[a.id,...selected.filter(x=>x!==a.id)]),{disabled:busy||selected[0]===a.id})}</View>)}</View>}
- <Text style={s.label}>Plano (PDF opcional)</Text>
- {plans.length===0&&<Text style={s.text}>No hay un plano PDF adjunto. Súbelo en Documentación PDF, vuelve a abrir el escaparate y selecciónalo aquí para publicarlo.</Text>}
- {plans.length>0&&<><Text style={s.text}>Selecciona solo un plano autorizado para difusión. Los demás documentos siguen privados.</Text>
- <View style={s.row}>{btn('Sin plano',()=>change('planId',''),{disabled:busy,selected:!options.planId})}{plans.map((a,i)=><View key={a.id}>{btn(a.name||'PDF '+(i+1),()=>change('planId',a.id),{disabled:busy,selected:options.planId===a.id})}</View>)}</View></>}
+ <Text style={s.label}>Plano (imagen o PDF, opcional)</Text>
+ <Text style={s.text}>Marca una imagen de la ficha o selecciona un PDF autorizado. Solo se publica el plano que elijas.</Text>
+ {!!selectedPlan&&<Text style={s.text}>Plano seleccionado: {selectedPlan.name||(selectedPlan.kind==='photo'?'Imagen':'PDF')}</Text>}
+ <View style={s.row}>
+ {btn('Sin plano',()=>change('planId',''),{disabled:busy,selected:!options.planId})}
+ {!!photos.length&&btn(planExpanded?'Ocultar imágenes':'Elegir imagen como plano',()=>setPlanExpanded(v=>!v),{disabled:busy})}
+ {plans.map((a,i)=><View key={a.id}>{btn(a.name||'PDF '+(i+1),()=>change('planId',a.id),{disabled:busy,selected:options.planId===a.id})}</View>)}
+ </View>
+ {planExpanded&&<View style={s.row}>{photos.map((a,i)=><View key={a.id} style={[s.option,{width:138}]}>
+ {!!thumbs.get(a.id)&&<Image source={{uri:thumbs.get(a.id)}} style={{width:'100%',height:82,backgroundColor:'#19191d'}} resizeMode="contain"/>}
+ <Text style={s.text} numberOfLines={2}>{a.name||'Foto '+(i+1)}</Text>
+ {btn(options.planId===a.id?'✓ Plano seleccionado':'Marcar como plano',()=>change('planId',a.id),{disabled:busy,selected:options.planId===a.id})}
+ </View>)}</View>}
  {field('videoUrl','Enlace al vídeo (YouTube, Vimeo o Canva)',false,600)}
  <View style={s.row}>
  {btn('Mejorar textos con IA',()=>run(async()=>{const r=await api('propose',{options});if(!alive.current)return;setOptions(r.options);if(r.usedAi){setReviewed('');setDecision(null);setNotice('Revisa el texto propuesto y vuelve a generar la vista previa.');}else setNotice('La IA no estuvo disponible. Se conservaron los textos actuales.');}),{disabled:busy})}

@@ -135,3 +135,53 @@ test('the approved plan opens in a new tab and its signed route works without a 
  assert.equal(r.code,404);
  assert.equal(calls.filter(([path])=>path.includes('/object/sign/')).length,priorSigns);
 });
+
+test('a photo can be published as a separate image plan; ownership and legacy PDFs still apply',async t=>{
+ const key=process.env.SUPABASE_SHOWCASE_SERVICE_KEY;process.env.SUPABASE_SHOWCASE_SERVICE_KEY='sb_secret_fixture';
+ t.after(()=>key===undefined?delete process.env.SUPABASE_SHOWCASE_SERVICE_KEY:process.env.SUPABASE_SHOWCASE_SERVICE_KEY=key);
+ const slug='inmueble-4e8d65602b2d491d8cfd545145d6fa9b';
+ const jpg={id:'66666666-6666-4666-8666-666666666666',path:a+'/'+p+'/plano.jpg',kind:'photo',name:'Plano'};
+ const available=[...assets,jpg];
+ const snapshot=M.prepareSnapshot(property,profile,{},available,{planId:jpg.id,photoIds:[f]});
+ assert.deepEqual(snapshot.photoPaths,[assets[1].path]);
+ assert.equal(snapshot.planPath,jpg.path);
+ assert.equal(snapshot.planType,'image');
+ assert.equal(M.publicView({planType:'pdf',planPath:jpg.path},a,p).planType,'image');
+ assert.equal(M.publicView({planPath:assets[0].path},a,p).planType,'pdf');
+ for(const path of [b+'/'+p+'/plano.jpg',a+'/'+b+'/plano.jpg',a+'/'+p+'/../plano.jpg',a+'/'+p+'/plano.svg']){
+  assert.equal(M.publicView({planPath:path,planType:'image'},a,p).planPath,'');
+ }
+ const row={property_id:p,user_id:a,slug,published_at:'2026-12-01',published_snapshot:snapshot};
+ mock(t,{existing:row});
+ const req={method:'GET',headers:{},query:{showcase:'view',slug}};
+ let r=response();await handler(req,r);
+ assert.match(r.body,new RegExp('<img src="https://one.trazo.digital/inmueble/'+slug+'/media/plano" alt="Plano del inmueble"'));
+ assert.match(r.body,/Abrir imagen del plano/);
+ assert.doesNotMatch(r.body,/Abrir plano en PDF/);
+ r=response();await handler({...req,query:{...req.query,showcase:'media',slot:'plano'}},r);
+ assert.equal(r.code,302);
+ assert.match(r.headers.Location,/\/plano\.jpg\?token=/);
+});
+
+test('the same published image can also stay in the gallery without a duplicate signing request',async t=>{
+ const slug='inmueble-4e8d65602b2d491d8cfd545145d6fa9b';
+ const row={property_id:p,user_id:a,slug,published_at:'2026-12-01',draft:{}};
+ const {writes}=mock(t,{existing:row});
+ // Underlying storage behavior: repeated paths return only one result.
+ const outer=globalThis.fetch;
+ t.mock.method(globalThis,'fetch',async(address,options={})=>{
+  if(new URL(address).pathname==='/storage/v1/object/sign/property-media'&&typeof options.body==='string'){
+   const body=JSON.parse(options.body);
+   assert.deepEqual(body.paths,[assets[1].path]);
+  }
+  return outer(address,options);
+ });
+ const req={method:'POST',headers:{authorization:'Bearer fixture'},query:{showcase:'manage'},body:{action:'publish',propertyId:p,confirm:true,options:{photoIds:[f],planId:f}}};
+ const r=response();await handler(req,r);
+ assert.equal(r.code,200);
+ assert.equal(writes[0].published_snapshot.planType,'image');
+ assert.equal(writes[0].published_snapshot.planPath,writes[0].published_snapshot.photoPaths[0]);
+ const missing=response();await handler({...req,body:{...req.body,options:{photoIds:[f],planId:'66666666-6666-4666-8666-666666666666'}}},missing);
+ assert.equal(missing.code,400);
+ assert.equal(writes.length,1);
+});
