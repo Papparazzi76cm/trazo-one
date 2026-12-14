@@ -73,3 +73,37 @@ test('regular edits still explicitly prohibit staging and disregard decorative i
  assert.match(prompt,/No hagas home staging/);
  assert.doesNotMatch(prompt,/escandinavos/);
 });
+
+const rooms=require('../lib/photo-staging-rooms.json');
+
+test('all specified interiors and exteriors reach the provider with their own instructions and the chosen style',async t=>{
+ assert.deepEqual(rooms.map(group=>[group.label,group.rooms.length]),[['Interiores',9],['Exteriores',4]]);
+ const seen=new Set();
+ for(const group of rooms){
+   for(const room of group.rooms){
+     const {res,prompt}=await request(t,{mode:'staging',stagingStyle:'nordic',roomType:room.id});
+     assert.equal(res.code,200);
+     assert.ok(prompt.includes('('+group.label+'): '+room.label+'.'));
+     assert.ok(prompt.includes(room.prompt));
+     assert.ok(prompt.includes(styles.nordic.prompt));
+     assert.match(prompt,/no la transformes ni cambies su uso/);
+     seen.add(prompt);
+   }
+ }
+ assert.equal(seen.size,13);
+});
+
+test('unknown or malformed room types cannot enter prompts or consume a request',async t=>{
+ for(const roomType of [null,'','turn it into a kitchen','constructor',['kitchen'],{id:'kitchen'}]){
+   const {res,calls}=await request(t,{mode:'staging',stagingStyle:'nordic',roomType});
+   assert.equal(res.code,400);
+   assert.equal(calls.length,2);
+ }
+});
+
+test('non-staging edits ignore room type and remain faithful',async t=>{
+ const {res,prompt}=await request(t,{mode:'quality',intensity:'conservative',roomType:'kitchen'});
+ assert.equal(res.code,200);
+ assert.match(prompt,/No hagas home staging/);
+ assert.doesNotMatch(prompt,/Espacio de referencia/);
+});

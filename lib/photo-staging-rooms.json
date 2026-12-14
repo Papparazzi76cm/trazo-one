@@ -1,0 +1,25 @@
+[
+  {
+    "label": "Interiores",
+    "rooms": [
+      {"id":"living","label":"Salón","prompt":"Sofá o butacas, mesa auxiliar y textiles según el espacio. Mantén libres las circulaciones."},
+      {"id":"main-bedroom","label":"Dormitorio principal","prompt":"Cama doble solo si cabe con holgura, mesillas y textiles. Respeta los accesos a armarios."},
+      {"id":"single-bedroom","label":"Dormitorio individual","prompt":"Una cama individual y, si cabe, una mesilla o una mesa pequeña."},
+      {"id":"child-bedroom","label":"Dormitorio infantil","prompt":"Cama infantil o individual, textiles y almacenaje bajo móvil. Evita accesorios que obstaculicen recorridos."},
+      {"id":"kitchen","label":"Cocina","prompt":"Añade accesorios de cocina y, si hay espacio, taburetes o una mesa exenta. Conserva encimeras, armarios fijos, electrodomésticos e instalaciones."},
+      {"id":"bathroom","label":"Baño","prompt":"Usa toallas y accesorios pequeños. Conserva ducha o bañera, sanitarios, grifería y revestimientos; no añadas instalaciones."},
+      {"id":"guest-wc","label":"Aseo","prompt":"Usa una toalla de manos y accesorios compactos. No añadas ducha, bañera ni instalaciones."},
+      {"id":"office","label":"Despacho","prompt":"Escritorio, silla y accesorios de trabajo proporcionados y exentos. Mantén la luz y los accesos."},
+      {"id":"pantry","label":"Despensa","prompt":"Añade cestas y recipientes organizadores en superficies existentes o una estantería exenta si cabe; no cambies el almacenamiento fijo."}
+    ]
+  },
+  {
+    "label": "Exteriores",
+    "rooms": [
+      {"id":"porch","label":"Porche","prompt":"Usa asientos y una mesa auxiliar aptos para exterior. Conserva cubierta, pilares y acceso a la casa."},
+      {"id":"terrace","label":"Terraza","prompt":"Usa mobiliario para intemperie, mesa o asientos y macetas móviles. No cambies barandillas, pavimento ni vistas."},
+      {"id":"garden","label":"Jardín","prompt":"Coloca asientos o mesa de exterior si cabe y macetas exentas. Conserva terreno, césped, árboles, vegetación y caminos existentes; sin paisajismo ni obras."},
+      {"id":"patio","label":"Patio","prompt":"Usa mobiliario compacto para exterior y, si cabe, macetas móviles. No añadas pérgolas, cerramientos, piscinas ni pavimentos."}
+    ]
+  }
+]
