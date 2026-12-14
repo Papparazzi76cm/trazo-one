@@ -19,9 +19,9 @@ const s=StyleSheet.create({
 function Button({label,action,primary=false,disabled=false}){
  return <TouchableOpacity accessibilityRole="button" disabled={disabled} onPress={action} style={[s.button,primary&&s.primary,disabled&&s.off]}><Text style={s.text}>{label}</Text></TouchableOpacity>;
 }
-async function extractListing(url,token){
+async function extractListing(url,token,withPhotos){
  let response;
- try{response=await fetch('/api/property-import',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({url}),signal:AbortSignal.timeout(60000)});}
+ try{response=await fetch('/api/property-import',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({url,...(withPhotos?{mode:'batch'}:{})}),signal:AbortSignal.timeout(60000)});}
  catch{throw Error('No se pudo leer el enlace. Comprueba tu conexión e inténtalo de nuevo.');}
  const result=await response.json().catch(()=>({}));
  if(!response.ok||!result.property){
@@ -36,6 +36,7 @@ async function extractListing(url,token){
 export default function PropertyBatchImport({session,onRemember,onReload,onView,onClose}){
  const [text,setText]=useState(''),[fileName,setFileName]=useState(''),[entries,setEntries]=useState(null);
  const [info,setInfo]=useState(''),[notice,setNotice]=useState(''),[reading,setReading]=useState(false);
+ const [withPhotos,setWithPhotos]=useState(true);
  const [running,setRunning]=useState(false),[pausing,setPausing]=useState(false);
  const live=useRef(false),active=useRef(false),stop=useRef(false),currentSession=useRef(session);
  currentSession.current=session;
@@ -80,17 +81,35 @@ export default function PropertyBatchImport({session,onRemember,onReload,onView,
   let created=0;
   try{
    // Reload user-owned URL metadata, including listings created in another tab.
-   const links=new Set(known.current||[]);
+   const links=new Map(known.current||[]);
    for(let offset=0;!stop.current;offset+=500){
-    const records=await request('properties?select=source_url&user_id=eq.'+encodeURIComponent(uid)+'&source_url=not.is.null&order=id.asc&limit=500&offset='+offset);
+    const records=await request('properties?select=id,source_url,title&user_id=eq.'+encodeURIComponent(uid)+'&source_url=not.is.null&order=id.asc&limit=500&offset='+offset);
     if(!Array.isArray(records))throw Error('No se pudo comprobar la Cartera antes de importar.');
-    for(const row of records){const key=listingKey(row.source_url);if(key)links.add(key);}
+    for(const row of records){const key=listingKey(row.source_url);if(key&&!links.has(key))links.set(key,row);}
     if(records.length<500)break;
    }
    known.current=links;
    const paused=await processBatch(target,{
-    known:links,stopping:()=>stop.current,cancelled:()=>!live.current||currentSession.current.user.id!==uid,
-    extract:url=>extractListing(url,currentSession.current.access_token),
+    known:links.keys(),knownRows:links,stopping:()=>stop.current,cancelled:()=>!live.current||currentSession.current.user.id!==uid,
+    extract:url=>extractListing(url,currentSession.current.access_token,withPhotos),
+    addPhotos:withPhotos?async(row,result,cancelled)=>{
+     const totals={saved:0,existing:0,failed:0};
+     if(!result.photoTicket)return {...totals,empty:true};
+     let start=0;
+     while(start!==null){
+      if(cancelled())break;
+      try{
+       const r=await fetch('/api/property-import',{method:'POST',headers:{Authorization:'Bearer '+currentSession.current.access_token,'Content-Type':'application/json'},body:JSON.stringify({mode:'batch-media',ticket:result.photoTicket,propertyId:row.id,start}),signal:AbortSignal.timeout(60000)});
+       const group=await r.json().catch(()=>({}));
+       if(!r.ok||!Number.isInteger(group.saved)||!Number.isInteger(group.existing)||!Number.isInteger(group.failed)||(group.next!==null&&group.next!==start+3))throw Error(group.error||'No se pudo completar la galería.');
+       totals.saved+=group.saved;totals.existing+=group.existing;totals.failed+=group.failed;start=group.next;
+      }catch(e){
+       totals.failed+=Math.max(1,(result.photos?.length||0)-start);
+       totals.error=e.message;break;
+      }
+     }
+     return totals;
+    }:null,
     save:async (row,key)=>{
      const id=await batchId(uid,key);
      if(!live.current||currentSession.current.user.id!==uid)throw Error('Lote pausado.');
@@ -106,12 +125,11 @@ export default function PropertyBatchImport({session,onRemember,onReload,onView,
     },
     onUpdate:(item,patch)=>{
      if(!live.current)return;
-     if(patch.state==='created'){
+     if(patch.state==='created'&&!patch.photoResult){
       created++;onRemember(patch.row);
-      links.add(item.key);links.add(listingKey(patch.row.source_url));
-     }else if(patch.state==='duplicate'&&patch.row){
-      onRemember(patch.row);
-      links.add(item.key);links.add(listingKey(patch.row.source_url));
+     }
+     if(['created','duplicate'].includes(patch.state)&&patch.row){
+      links.set(item.key,patch.row);links.set(listingKey(patch.row.source_url),patch.row);
      }
      setEntries(prev=>prev.map(x=>x.key===item.key?{...x,...patch}:x));
     },
@@ -124,7 +142,7 @@ export default function PropertyBatchImport({session,onRemember,onReload,onView,
   }catch(e){if(live.current)setNotice(e.message);}
   finally{active.current=false;if(live.current){setRunning(false);setPausing(false);}}
  }
- const pending=entries?.filter(x=>x.state==='pending')||[], failed=entries?.filter(x=>x.state==='failed')||[];
+ const pending=entries?.filter(x=>x.state==='pending')||[], failed=entries?.filter(x=>x.state==='failed')||[], mediaFailed=entries?.filter(x=>x.photoResult?.failed||x.photoResult?.empty)||[];
  const count=k=>entries?.filter(x=>x.state===k).length||0;
  return <View style={s.card}>
   <Text accessibilityRole="header" style={s.title}>Importar inmuebles en lote</Text>
@@ -140,13 +158,15 @@ export default function PropertyBatchImport({session,onRemember,onReload,onView,
   {entries&&<>
    <Text accessibilityLiveRegion="polite" style={s.text}>{entries.length} enlaces · {count('created')} creadas · {count('duplicate')} existentes · {failed.length} con error · {pending.length+count('running')} pendientes</Text>
    {!!info&&<Text style={s.small}>{info}</Text>}
-   <Text style={s.small}>Se importan los datos del anuncio. Puedes añadir las fotos permitidas desde cada ficha. Mantén esta pantalla abierta mientras se procesa el lote.</Text>
+   <TouchableOpacity accessibilityRole="checkbox" accessibilityState={{checked:withPhotos,disabled:running}} disabled={running} onPress={()=>setWithPhotos(v=>!v)} style={s.button}><Text style={s.text}>{withPhotos?'✓ ':''}Importar fotos del anuncio</Text></TouchableOpacity>
+   <Text style={s.small}>Usa solo fotos que tengas permiso de incorporar. Si la ficha ya existe, se conserva y solo se completa su galería. Mantén esta pantalla abierta durante el lote.</Text>
    <View style={s.row}>
     {running?<Button label={pausing?'Pausando…':'Pausar'} disabled={pausing} action={()=>{stop.current=true;setPausing(true);}}/>:
      <>
       {!!pending.length&&<Button label={'Importar '+pending.length+' '+(pending.length===1?'anuncio':'anuncios')} primary action={()=>start(pending)}/>}
       {!!failed.length&&<Button label={'Reintentar '+failed.length+' '+(failed.length===1?'error':'errores')} action={()=>start(failed)}/>}
-      <Button label="Editar lista" action={()=>{setEntries(null);setNotice('');}}/>
+       {!!mediaFailed.length&&withPhotos&&<Button label="Reintentar fotos pendientes" action={()=>start(mediaFailed)}/>}
+      <Button label="Editar lista"  action={()=>{setEntries(null);setNotice('');}}/>
      </>}
    </View>
   </>}
@@ -156,6 +176,9 @@ export default function PropertyBatchImport({session,onRemember,onReload,onView,
    {!!e.row&&<Text style={s.small}>{states[e.state]}</Text>}
    <Text selectable numberOfLines={2} style={s.small}>{e.url}</Text>
    {!!e.error&&<Text style={[s.small,s.error]}>{e.error}</Text>}
+   {e.photoRunning&&<Text style={s.small}>Guardando fotos…</Text>}
+   {e.photoResult?.empty&&<Text style={s.small}>El portal no entregó fotos utilizables.</Text>}
+   {e.photoResult&&!e.photoResult.empty&&<Text style={s.small}>{e.photoResult.saved} fotos añadidas · {e.photoResult.existing} ya guardadas{e.photoResult.failed?' · '+e.photoResult.failed+' pendientes':''}{e.photoResult.error?' · '+e.photoResult.error:''}</Text>}
    {e.row&&!running&&<Button label="Ver ficha" action={()=>onView(e.row)}/>}
   </View>)}
   <Button label="Cerrar importador" disabled={running||reading} action={onClose}/>
