@@ -105,3 +105,33 @@ test('public routing rejects a non-opaque identifier before querying data',async
  await handler({method:'GET',headers:{},query:{showcase:'view',slug:'legacy-placeholder-0000'}},r);
  assert.equal(r.code,404);assert.equal(calls.length,0);
 });
+
+test('blank optional asset links never fall back to the login page',()=>{
+ const v=M.publicView({title:'Inmueble sin plano',city:'Asunción',brand:{}},a,p);
+ for(const blank of ['', '   ', undefined, null]){
+  const html=render(v,{photos:[blank],logo:blank,plan:blank},{slug:'inmueble-4e8d65602b2d491d8cfd545145d6fa9b'});
+  assert.doesNotMatch(html,/Abrir plano en PDF|og:image|<img/);
+  assert.match(html,/<h2>Ubicación<\/h2>/);
+ }
+});
+
+test('the approved plan opens in a new tab and its signed route works without a session',async t=>{
+ const key=process.env.SUPABASE_SHOWCASE_SERVICE_KEY;process.env.SUPABASE_SHOWCASE_SERVICE_KEY='sb_secret_fixture';
+ t.after(()=>key===undefined?delete process.env.SUPABASE_SHOWCASE_SERVICE_KEY:process.env.SUPABASE_SHOWCASE_SERVICE_KEY=key);
+ const slug='inmueble-4e8d65602b2d491d8cfd545145d6fa9b';
+ const published=M.prepareSnapshot(property,profile,{},assets,{planId:d});
+ const row={property_id:p,user_id:a,published_snapshot:published};
+ const {calls}=mock(t,{existing:row});
+ const req={method:'GET',headers:{},query:{showcase:'view',slug}};
+ let r=response();await handler(req,r);
+ assert.match(r.body,new RegExp('/inmueble/'+slug+'/media/plano" target="_blank" rel="noopener noreferrer">Abrir plano en PDF'));
+ assert.match(r.body,/<h2>Plano y ubicación<\/h2>/);
+ r=response();await handler({...req,query:{showcase:'media',slug,slot:'plano'}},r);
+ assert.equal(r.code,302);
+ assert.match(r.headers.Location,/\/storage\/v1\/object\/sign\/property-media\/.+\/plano\.pdf\?token=/);
+ row.published_snapshot={...published,planPath:''};
+ const priorSigns=calls.filter(([path])=>path.includes('/object/sign/')).length;
+ r=response();await handler({...req,query:{showcase:'media',slug,slot:'plano'}},r);
+ assert.equal(r.code,404);
+ assert.equal(calls.filter(([path])=>path.includes('/object/sign/')).length,priorSigns);
+});
