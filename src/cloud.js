@@ -7,7 +7,7 @@ export function usesWebGateway(path){
  if(loc?.protocol!=='https:')return false;
  const ownHost=loc.hostname==='one.trazo.digital'||loc.hostname==='trazo-one-kappa.vercel.app'||/^trazo-(?:one-)?[a-z0-9-]+-trazodigital\.vercel\.app$/.test(loc.hostname);
  const route=path.split('?')[0];
- return ownHost&&(authRoutes.has(route)||route.startsWith('/rest/v1/')||/^\/storage\/v1\/object\/(?:sign\/)?commercial-evidence\//.test(route)||/^\/storage\/v1\/object\/(?:sign\/)?marketing-media(?:\/|$)/.test(route));
+ return ownHost&&(authRoutes.has(route)||route.startsWith('/rest/v1/')||/^\/storage\/v1\/object\/(?:sign\/)?commercial-evidence\//.test(route)||/^\/storage\/v1\/object\/(?:sign\/)?marketing-media(?:\/|$)/.test(route)||route==='/storage/v1/object/brand-documents'||/^\/storage\/v1\/object\/(?:authenticated\/)?brand-documents\/[0-9a-f-]{36}\/brand\/[a-z0-9_-]+\.pdf$/i.test(route));
 }
 export function backendUrl(path){return (usesWebGateway(path)?'/backend':URL)+path;}
 export function backendFetchOptions(path){
