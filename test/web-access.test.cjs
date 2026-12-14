@@ -69,3 +69,43 @@ test('private marketing asset gateway never forwards session cookies upstream',a
   assert.ok(route.headers['Cache-Control'].includes('no-store'));
  }
 });
+test('private brand PDFs use same-origin binary upload and authenticated reads',async t=>{
+ const uid='11111111-1111-4111-8111-111111111111';
+ const bytes=Buffer.from('%PDF-1.7\nSynthetic fixture\n%%EOF');
+ const file=new File([bytes],'Manual.pdf',{type:'application/pdf'});
+ const sequence=[
+  new Response('{}',{status:200}),
+  Response.json([{id:'synthetic'}],{status:201}),
+  new Response(bytes,{headers:{'Content-Type':'application/pdf'}}),
+  Response.json([{id:'synthetic'}]),
+  new Response('{}',{status:200}),
+ ];
+ const {cloud,calls}=await fixture(t,'one.trazo.digital',()=>sequence.shift());
+ const {addDocument,readPdf,removeDocument}=await import('../src/brandDocuments.js');
+ const session={user:{id:uid},access_token:'fixture-token'};
+ const doc=await addDocument(session,{kind:'manual',file});
+ assert.equal(doc.id,'synthetic');
+ assert.equal(calls[0][1].body,file);
+ assert.equal(calls[0][1].method,'POST');
+ assert.equal(calls[0][1].headers['Content-Type'],'application/pdf');
+ const stored=JSON.parse(calls[1][1].body);
+ assert.equal(stored.title,'Manual');
+ assert.equal(calls[0][0],'/backend/storage/v1/object/brand-documents/'+stored.path);
+ assert.deepEqual(Buffer.from(await readPdf(session,stored.path)),bytes);
+ assert.equal(calls[2][0],'/backend/storage/v1/object/authenticated/brand-documents/'+stored.path);
+ await removeDocument(session,{id:doc.id,path:stored.path});
+ assert.equal(calls[4][0],'/backend/storage/v1/object/brand-documents');
+ assert.deepEqual(JSON.parse(calls[4][1].body),{prefixes:[stored.path]});
+ assert.ok(calls.every(([,v])=>v.headers.Authorization==='Bearer fixture-token'&&v.credentials==='omit'&&v.redirect==='error'));
+ assert.equal(cloud.usesWebGateway('/storage/v1/object/public/brand-documents/'+stored.path),false);
+ const routes=cfg.routes.filter(r=>r.src?.startsWith('^/backend/storage/')&&r.src.includes('brand-documents'));
+ for(const [index,method] of [[0,'POST'],[2,'GET'],[4,'DELETE']]){
+  const request=calls[index][0];
+  const route=routes.find(r=>new RegExp(r.src).test(request)&&r.methods.includes(method));
+  assert.ok(route);
+  assert.equal(request.replace(new RegExp(route.src),route.dest),provider+request.slice('/backend'.length));
+  assert.ok(Object.values(route.headers).every(x=>x.includes('no-store')));
+  assert.ok(['cookie','x-vercel-protection-bypass','x-vercel-trusted-oidc-idp-token'].every(k=>route.transforms.some(x=>x.op==='delete'&&x.target.key===k)));
+ }
+ assert.ok(!routes.some(r=>new RegExp(r.src).test('/backend/storage/v1/object/public/brand-documents/'+stored.path)));
+});

@@ -161,6 +161,112 @@
       ]
     },
     {
+      "src": "^/backend/storage/v1/object/brand-documents$",
+      "dest": "https://ujdddpoxzckebuxwhiak.supabase.co/storage/v1/object/brand-documents",
+      "headers": {
+        "Cache-Control": "private, no-store",
+        "CDN-Cache-Control": "no-store",
+        "Vercel-CDN-Cache-Control": "no-store"
+      },
+      "transforms": [
+        {
+          "type": "request.headers",
+          "op": "delete",
+          "target": {
+            "key": "cookie"
+          }
+        },
+        {
+          "type": "request.headers",
+          "op": "delete",
+          "target": {
+            "key": "x-vercel-protection-bypass"
+          }
+        },
+        {
+          "type": "request.headers",
+          "op": "delete",
+          "target": {
+            "key": "x-vercel-trusted-oidc-idp-token"
+          }
+        }
+      ],
+      "methods": [
+        "DELETE"
+      ]
+    },
+    {
+      "src": "^/backend/storage/v1/object/brand-documents/([0-9a-fA-F-]{36}/brand/[a-zA-Z0-9_-]+\\.pdf)$",
+      "dest": "https://ujdddpoxzckebuxwhiak.supabase.co/storage/v1/object/brand-documents/$1",
+      "headers": {
+        "Cache-Control": "private, no-store",
+        "CDN-Cache-Control": "no-store",
+        "Vercel-CDN-Cache-Control": "no-store"
+      },
+      "transforms": [
+        {
+          "type": "request.headers",
+          "op": "delete",
+          "target": {
+            "key": "cookie"
+          }
+        },
+        {
+          "type": "request.headers",
+          "op": "delete",
+          "target": {
+            "key": "x-vercel-protection-bypass"
+          }
+        },
+        {
+          "type": "request.headers",
+          "op": "delete",
+          "target": {
+            "key": "x-vercel-trusted-oidc-idp-token"
+          }
+        }
+      ],
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "src": "^/backend/storage/v1/object/authenticated/brand-documents/([0-9a-fA-F-]{36}/brand/[a-zA-Z0-9_-]+\\.pdf)$",
+      "dest": "https://ujdddpoxzckebuxwhiak.supabase.co/storage/v1/object/authenticated/brand-documents/$1",
+      "headers": {
+        "Cache-Control": "private, no-store",
+        "CDN-Cache-Control": "no-store",
+        "Vercel-CDN-Cache-Control": "no-store"
+      },
+      "transforms": [
+        {
+          "type": "request.headers",
+          "op": "delete",
+          "target": {
+            "key": "cookie"
+          }
+        },
+        {
+          "type": "request.headers",
+          "op": "delete",
+          "target": {
+            "key": "x-vercel-protection-bypass"
+          }
+        },
+        {
+          "type": "request.headers",
+          "op": "delete",
+          "target": {
+            "key": "x-vercel-trusted-oidc-idp-token"
+          }
+        }
+      ],
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
       "src": "^/backend/storage/v1/object/marketing-media$",
       "dest": "https://ujdddpoxzckebuxwhiak.supabase.co/storage/v1/object/marketing-media",
       "headers": {
