@@ -4,12 +4,14 @@ import * as cloud from './cloud';
 import PhotoComparison from './PhotoComparison';
 import {labelStagingCopy} from './photo-staging-export';
 import stagingStyles from '../lib/photo-staging-styles.json';
+import stagingRooms from '../lib/photo-staging-rooms.json';
 
 const BASE='https://ujdddpoxzckebuxwhiak.supabase.co',KEY='sb_publishable_DHkTZHUcaNZ6f1qSrFccZQ_67yC6Jai';
+const selectStyle={width:'100%',padding:11,borderRadius:9,border:'1px solid #575762',background:'#303038',color:'#fff',fontSize:16};
 const modes={quality:'Mejorar calidad',order:'Ordenar estancia',clean:'Limpieza visual',commercial:'Preparar foto comercial'};
 
 export default function PremiumPhoto({session,asset,originalUrl,onSaved,onBusy,staging=false}){
- const [access,setAccess]=useState(null),[mode,setMode]=useState('commercial'),[intensity,setIntensity]=useState('conservative'),[stagingStyle,setStagingStyle]=useState(''),[result,setResult]=useState(null),[review,setReview]=useState(false),[busy,setBusy]=useState(false),[msg,setMsg]=useState('');
+ const [access,setAccess]=useState(null),[mode,setMode]=useState('commercial'),[intensity,setIntensity]=useState('conservative'),[stagingStyle,setStagingStyle]=useState(''),[roomType,setRoomType]=useState(''),[result,setResult]=useState(null),[review,setReview]=useState(false),[busy,setBusy]=useState(false),[msg,setMsg]=useState('');
  const urlRef=useRef(null),lock=useRef(false),alive=useRef(true),token=session.access_token,uid=session.user.id;
  const headers={Authorization:'Bearer '+token,'Content-Type':'application/json'};
  useEffect(()=>{
@@ -21,10 +23,10 @@ export default function PremiumPhoto({session,asset,originalUrl,onSaved,onBusy,s
  },[uid,token]);
  function clear(){if(urlRef.current)URL.revokeObjectURL(urlRef.current);urlRef.current=null;setResult(null);setReview(false)}
  async function generate(){
-   if(lock.current||!access?.enabled||!access.configured||(staging&&!stagingStyle))return;
+   if(lock.current||!access?.enabled||!access.configured||(staging&&(!stagingStyle||!roomType)))return;
    lock.current=true;setBusy(true);onBusy?.(true);clear();setMsg(staging?'Creando el staging virtual…':'Editando fotografía con IA…');
    try{
-     const options=staging?{mode:'staging',stagingStyle}:{mode,intensity};
+     const options=staging?{mode:'staging',stagingStyle,roomType}:{mode,intensity};
      const r=await fetch('/api/photo-ai',{method:'POST',headers,body:JSON.stringify({assetId:asset.id,...options})});
      if(!r.ok){const j=await r.json();throw Error(j.error||'No se pudo editar')}
      const raw=await r.blob();
@@ -66,18 +68,25 @@ export default function PremiumPhoto({session,asset,originalUrl,onSaved,onBusy,s
      <Text style={s.label}>Límite diario: {access.dailyLimit} solicitudes</Text>
      {staging?<View style={{gap:7}}>
        <Text nativeID="staging-style-label" style={s.label}>Estilo decorativo</Text>
-       <select aria-labelledby="staging-style-label" value={stagingStyle} disabled={busy} onChange={event=>{setStagingStyle(event.target.value);clear();setMsg('')}} style={{width:'100%',padding:11,borderRadius:9,border:'1px solid #575762',background:'#303038',color:'#fff',fontSize:16}}>
+       <select aria-labelledby="staging-style-label" value={stagingStyle} disabled={busy} onChange={event=>{setStagingStyle(event.target.value);clear();setMsg('')}} style={selectStyle}>
          <option value="" disabled>Seleccionar estilo</option>
          {Object.entries(stagingStyles).map(([key,option])=><option key={key} value={key}>{option.label}</option>)}
        </select>
        {!!stagingStyle&&<Text style={s.label}>{stagingStyles[stagingStyle].description}</Text>}
+       <Text nativeID="staging-room-label" style={s.label}>Tipo de estancia</Text>
+       <select aria-labelledby="staging-room-label" value={roomType} disabled={busy} onChange={event=>{setRoomType(event.target.value);clear();setMsg('')}} style={selectStyle}>
+         <option value="" disabled>Seleccionar estancia</option>
+         {stagingRooms.map(group=><optgroup key={group.label} label={group.label}>
+           {group.rooms.map(room=><option key={room.id} value={room.id}>{room.label}</option>)}
+         </optgroup>)}
+       </select>
        <Text style={s.label}>La copia se identifica como «Staging virtual con IA». No sustituye al original.</Text>
      </View>:<>
        <View style={s.row}>{Object.entries(modes).map(([k,v])=><View key={k}>{btn(v,()=>{setMode(k);clear()},{active:mode===k,selected:mode===k})}</View>)}</View>
        <View style={s.row}>{[['conservative','Conservador'],['intensive','Intensivo']].map(([k,v])=><View key={k}>{btn(v,()=>{setIntensity(k);clear()},{active:intensity===k,selected:intensity===k})}</View>)}</View>
        <Text style={s.label}>🔒 Mantener estructura, muebles y desperfectos (siempre activo)</Text>
      </>}
-     {btn(busy?'Procesando…':staging?'Editar':'Editar con IA Premium',generate,{active:true,disabled:staging&&!stagingStyle})}
+     {btn(busy?'Procesando…':staging?'Editar':'Editar con IA Premium',generate,{active:true,disabled:staging&&(!stagingStyle||!roomType)})}
      {result&&<>
        <Text style={s.heading}>Antes y después</Text>
        <PhotoComparison key={result.url} before={originalUrl} after={result.url} afterLabel={staging?'Después · Staging':'Después'} disabled={busy}/>
