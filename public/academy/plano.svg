@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" aria-labelledby="title">
+<title id="title">Plano esquemático ficticio de Casa Jardín</title>
+<rect width="640" height="360" fill="#f3eee6"/>
+<rect x="30" y="34" width="580" height="292" rx="3" fill="#fffdf8" stroke="#26262d" stroke-width="7"/>
+<path d="M383 34v292M30 165h353M212 34v131M495 34v140M383 174h227" fill="none" stroke="#26262d" stroke-width="7"/>
+<g fill="#26262d" font-size="17" font-weight="700" font-family="sans-serif" text-anchor="middle">
+<text x="121" y="103">Dormitorio 1</text><text x="299" y="103">Dormitorio 2</text><text x="202" y="248">Sala y comedor</text><text x="441" y="106">Baño</text><text x="548" y="106">Cocina</text><text x="494" y="254">Dormitorio 3</text>
+</g>
+<path d="M83 325h53m69-160h38m208 9h43m-111 58v43m0-153v35" fill="none" stroke="#b91936" stroke-width="9"/>
+</svg>
