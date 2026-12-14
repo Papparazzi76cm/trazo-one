@@ -16,12 +16,14 @@ test('keeps the existing subscription, preset prices, and all 25-credit incremen
  for(const i of [0,24,26,501,525,'25'])assert.throws(()=>quoteImages(i),RangeError);
  assert.equal(imagePacks.length,5);assert.equal(formatPYG(949000),'₲949.000');
 });
-test('video prices are credit-denominated with a cost cushion at both resolutions',()=>{
- assert.deepEqual(quoteVideo(30,'4K'),{seconds:30,resolution:'4K',credits:300});
- assert.equal(quoteVideo(30,'1080p').credits,180);
- assert.throws(()=>quoteVideo(31,'4K'),RangeError);assert.throws(()=>quoteVideo(4,'720p'),RangeError);
+test('video costs stay within the USD cap and both budget tiers preserve margin',()=>{
+ assert.deepEqual(quoteVideo(30,'1080p'),{seconds:30,resolution:'1080p',credits:300,model:'alibaba/wan-3.0/image-to-video',apiUSD_1E4:45000});
+ assert.equal(quoteVideo(30,'720p').credits,150);
+ assert.equal(quoteVideo(30,'720p').apiUSD_1E4,22500);
+ assert.throws(()=>quoteVideo(31,'1080p'),RangeError);assert.throws(()=>quoteVideo(4,'4K'),RangeError);
  for(const p of videoPacks){
-  assert.ok(1-videoReserve(1.1052,p.credits/10)/received(p.pricePYG)>=.20);
-  assert.ok(1-videoReserve(.6518,p.credits/6)/received(p.pricePYG)>=.20);
+  assert.ok(1-videoReserve(.15,p.credits/10)/received(p.pricePYG)>=.20);
+  assert.ok(1-videoReserve(.075,p.credits/5)/received(p.pricePYG)>=.20);
  }
+ assert.equal(videoPacks.find(p=>p.credits===300).pricePYG,59000);
 });

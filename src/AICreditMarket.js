@@ -1,6 +1,6 @@
 import React,{useState} from 'react';
 import {StyleSheet,Text,TouchableOpacity,View} from 'react-native';
-import {formatPYG,imagePacks,MONTHLY_PLAN_PYG,quoteImages,quoteVideo,videoPacks} from '../lib/ai-credit-catalog.cjs';
+import {DEFAULT_VIDEO_RESOLUTION,formatPYG,imagePacks,MONTHLY_PLAN_PYG,quoteImages,quoteVideo,videoPacks} from '../lib/ai-credit-catalog.cjs';
 
 const s=StyleSheet.create({
  card:{backgroundColor:'#1b1b20',borderRadius:16,padding:16,gap:12},
@@ -17,7 +17,7 @@ function Pick({label,active,disabled=false,action,tab=false}){
 }
 export default function AICreditMarket(){
  const [category,setCategory]=useState('Imagen'),[images,setImages]=useState(25),[pack,setPack]=useState(300);
- const [resolution,setResolution]=useState('4K'),[seconds,setSeconds]=useState(30);
+ const [resolution,setResolution]=useState(DEFAULT_VIDEO_RESOLUTION),[seconds,setSeconds]=useState(30);
  const image=quoteImages(images), video=quoteVideo(seconds,resolution);
  const selected=videoPacks.find(x=>x.credits===pack);
  return <View style={s.card}>
@@ -38,11 +38,11 @@ export default function AICreditMarket(){
     <Text style={s.hint}>{formatPYG(Math.round(image.pricePYG/images))} por edición · precio final propuesto</Text>
    </View>
   </>:<>
-   <Text style={s.hint}>Anima fotos de inmuebles con Seedance 2.5. Hasta 30 segundos por vídeo. En 4K se consumen 10 créditos por segundo; en 1080p, 6.</Text>
+   <Text style={s.hint}>Anima fotos de inmuebles con Wan 3.0. Hasta 30 segundos por vídeo. Por defecto: 1080p, 10 créditos por segundo. En 720p, 5 créditos por segundo.</Text>
    <View style={s.row}>{videoPacks.map(x=><Pick key={x.credits} label={x.credits+' créditos'} active={x.credits===pack} action={()=>setPack(x.credits)}/>)}</View>
-   <View style={s.result}><Text style={s.price}>{formatPYG(selected.pricePYG)}</Text><Text style={s.hint}>{selected.credits} créditos · equivalen a {selected.credits/10} segundos acumulados en 4K</Text></View>
+   <View style={s.result}><Text style={s.price}>{formatPYG(selected.pricePYG)}</Text><Text style={s.hint}>{selected.credits} créditos · equivalen a {selected.credits/10} segundos acumulados en 1080p</Text></View>
    <Text accessibilityRole="header" style={s.title}>Calcula tu vídeo</Text>
-   <View style={s.row}>{['1080p','4K'].map(x=><Pick key={x} label={x} tab active={x===resolution} action={()=>setResolution(x)}/>)}</View>
+   <View style={s.row}>{['1080p','720p'].map(x=><Pick key={x} label={x} tab active={x===resolution} action={()=>setResolution(x)}/>)}</View>
    <View style={s.row}>{[5,10,15,20,30].map(x=><Pick key={x} label={x+' s'} active={x===seconds} action={()=>setSeconds(x)}/>)}</View>
    <View style={s.row}>
     <Pick label="Restar 1 segundo" disabled={seconds===4} action={()=>setSeconds(n=>Math.max(4,n-1))}/>
