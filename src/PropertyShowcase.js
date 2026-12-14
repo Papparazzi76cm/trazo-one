@@ -64,7 +64,9 @@ export default function PropertyShowcase({session,property}){
  <Text style={s.label}>Galería · {selected.length} fotos. La primera será la portada.</Text>
  <View style={s.row}>{btn(expanded?'Ocultar selector':'Elegir fotos y portada',()=>setExpanded(!expanded),{disabled:busy})}{btn('Usar portada y galería de Cartera',()=>change('photoIds',null),{disabled:busy})}</View>
  {expanded&&<View style={s.row}>{photos.map((a,i)=><View key={a.id} style={s.option}><Text style={s.text}>{a.name||'Foto '+(i+1)}</Text>{btn(selected.includes(a.id)?'Quitar foto':'Incluir foto',()=>togglePhoto(a.id),{disabled:busy,selected:selected.includes(a.id)})}{selected.includes(a.id)&&btn(selected[0]===a.id?'Portada actual':'Usar como portada',()=>change('photoIds',[a.id,...selected.filter(x=>x!==a.id)]),{disabled:busy||selected[0]===a.id})}</View>)}</View>}
- {plans.length>0&&<><Text style={s.label}>Plano (PDF opcional)</Text><Text style={s.text}>Selecciona solo un plano autorizado para difusión. Los demás documentos siguen privados.</Text>
+ <Text style={s.label}>Plano (PDF opcional)</Text>
+ {plans.length===0&&<Text style={s.text}>No hay un plano PDF adjunto. Súbelo en Documentación PDF, vuelve a abrir el escaparate y selecciónalo aquí para publicarlo.</Text>}
+ {plans.length>0&&<><Text style={s.text}>Selecciona solo un plano autorizado para difusión. Los demás documentos siguen privados.</Text>
  <View style={s.row}>{btn('Sin plano',()=>change('planId',''),{disabled:busy,selected:!options.planId})}{plans.map((a,i)=><View key={a.id}>{btn(a.name||'PDF '+(i+1),()=>change('planId',a.id),{disabled:busy,selected:options.planId===a.id})}</View>)}</View></>}
  {field('videoUrl','Enlace al vídeo (YouTube, Vimeo o Canva)',false,600)}
  <View style={s.row}>
