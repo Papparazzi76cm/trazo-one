@@ -2,20 +2,20 @@ const {listingGallery,issueGallery,readGallery,storeGallery}=require('../lib/pro
 const https=require('node:https'),http=require('node:http'),dns=require('node:dns/promises'),ipaddr=require('ipaddr.js'),cheerio=require('cheerio');
 const BASE='https://ujdddpoxzckebuxwhiak.supabase.co',KEY='sb_publishable_DHkTZHUcaNZ6f1qSrFccZQ_67yC6Jai';
 function publicIP(x){try{return ipaddr.process(x).range()==='unicast'}catch{return false}}
-async function get(raw,max,redirects=0,referer=''){
+async function get(raw,max,redirects=0,referer='',deadline=12000){
  if(redirects>4)throw Error('Demasiadas redirecciones');
  const u=new URL(raw);if(!['https:','http:'].includes(u.protocol)||u.username||u.password||u.port||u.hostname.endsWith('.local')||u.hostname==='localhost')throw Error('URL no permitida');
  const host=u.hostname.replace(/^\[|\]$/g,'');const records=await dns.lookup(host,{all:true});if(!records.length||records.some(r=>!publicIP(r.address)))throw Error('Destino no público');
  const chosen=records[0];
  return new Promise((resolve,reject)=>{const req=(u.protocol==='https:'?https:http).get(u,{family:chosen.family,lookup:(_h,opts,cb)=>opts?.all?cb(null,[chosen]):cb(null,chosen.address,chosen.family),headers:{'User-Agent':'TRAZO ONE Listing Import/1.0','Accept':'*/*',...(referer?{Referer:referer}:{})}},r=>{
- if([301,302,303,307,308].includes(r.statusCode)&&r.headers.location){r.resume();get(new URL(r.headers.location,u).href,max,redirects+1,referer).then(resolve,reject);return}
+ if([301,302,303,307,308].includes(r.statusCode)&&r.headers.location){r.resume();get(new URL(r.headers.location,u).href,max,redirects+1,referer,deadline).then(resolve,reject);return}
  if(r.statusCode!==200){r.resume();reject(Error('El sitio respondió HTTP '+r.statusCode));return}
  let total=0,chunks=[];r.on('data',b=>{total+=b.length;if(total>max){req.destroy(Error('Archivo demasiado grande'));return}chunks.push(b)});r.on('end',()=>resolve({body:Buffer.concat(chunks),type:String(r.headers['content-type']||'').split(';')[0],url:u.href}));r.on('error',reject);
- });const timer=setTimeout(()=>req.destroy(Error('Tiempo de descarga agotado')),12000);req.on('close',()=>clearTimeout(timer));req.on('error',reject)});
+ });const timer=setTimeout(()=>req.destroy(Error('Tiempo de descarga agotado')),deadline);req.on('close',()=>clearTimeout(timer));req.on('error',reject)});
 }
 const fields=['title','property_type','operation','price','currency','address','area','city','department','country','latitude','longitude','built_area','land_area','bedrooms','bathrooms','parking','features','description'];
 module.exports=async(req,res)=>{
-if(req.query?.radar==='1')return require('../lib/radar-search.cjs')(req,res);
+if(req.query?.radar==='1')return require('../lib/radar-search.cjs')(req,res,url=>get(url,2200000,4,'',6500));
 res.setHeader('Cache-Control','no-store');if(req.method!=='POST')return res.status(405).end();
 const auth=req.headers.authorization||'';if(!auth.startsWith('Bearer '))return res.status(401).json({error:'Inicia sesión'});
 try{const headers={apikey:KEY,Authorization:auth,'Content-Type':'application/json'};
