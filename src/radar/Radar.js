@@ -11,14 +11,14 @@ const defaults={query:'',type:'',portal:'',country:'',stage:'',due:false};
 export default function Radar({session,onBack,onTop}){
  const [rows,setRows]=useState([]),[loaded,setLoaded]=useState(false),[busy,setBusy]=useState(false),[notice,setNotice]=useState('');
  const [view,setView]=useState('list'),[screen,setScreen]=useState('home'),[filters,setFilters]=useState(defaults),[filtersOpen,setFiltersOpen]=useState(false),[limit,setLimit]=useState(40);
- const [search,setSearch]=useState({country:'',city:'',zone:'',type:'Ambos',domains:[]}),[custom,setCustom]=useState(''),[suggestedCustom,setSuggestedCustom]=useState([]),[matches,setMatches]=useState(null),[selected,setSelected]=useState([]);
+ const [search,setSearch]=useState({country:'',city:'',zone:'',type:'Ambos',domains:[]}),[custom,setCustom]=useState(''),[suggestedCustom,setSuggestedCustom]=useState([]),[matches,setMatches]=useState(null),[selected,setSelected]=useState([]),[review,setReview]=useState([]),[directSearch,setDirectSearch]=useState(null),[partial,setPartial]=useState(false);
  const [follow,setFollow]=useState(null),[draft,setDraft]=useState(null),[confirmation,setConfirmation]=useState(false);
  const token=useRef(session);token.current=session;
  const inFlight=useRef(false),mounted=useRef(true);
  useEffect(()=>{mounted.current=true;reload();return()=>{mounted.current=false}},[]);
  const today=cityToday();
  const setFilter=(key,v)=>{setFilters(prev=>({...prev,[key]:v}));setLimit(40);};
- const setSearchField=(key,v)=>{setSearch(prev=>({...prev,[key]:v}));setMatches(null);setSelected([]);};
+ const setSearchField=(key,v)=>{setSearch(prev=>({...prev,[key]:v}));setMatches(null);setSelected([]);setReview([]);setDirectSearch(null);setPartial(false);};
  const visible=useMemo(()=>filterRows(rows,filters,today),[rows,filters,today]);
  const saved=useMemo(()=>new Set(rows.map(r=>dedupKey(r.source_url))),[rows]);
  const resultDomains=useMemo(()=>[...new Set(rows.map(x=>portal(x.source_url)))].sort(),[rows]);
@@ -30,14 +30,14 @@ export default function Radar({session,onBack,onTop}){
  function reload(){return perform(async()=>{const r=await listRadar(token.current);if(mounted.current){setRows(r);setLoaded(true);}});}
  function open(url){return Linking.openURL(listingUrl(url)).catch(()=>setNotice('No se pudo abrir el anuncio.'));}
  function show(name){setScreen(name);setNotice('');onTop?.();}
- function chooseCountry(country){setSearch({country,city:'',zone:'',type:search.type,domains:[]});setMatches(null);setSelected([]);setCustom('');setSuggestedCustom([]);}
+ function chooseCountry(country){setSearch({country,city:'',zone:'',type:search.type,domains:[]});setMatches(null);setSelected([]);setReview([]);setDirectSearch(null);setPartial(false);setCustom('');setSuggestedCustom([]);}
  function togglePortal(d){if(search.domains.length>=5&&!search.domains.includes(d)){setNotice('Puedes seleccionar hasta cinco portales.');return;}setNotice('');setSearchField('domains',search.domains.includes(d)?search.domains.filter(x=>x!==d):[...search.domains,d]);}
  function registerDomain(){try{const d=domain(custom);if(search.domains.length>=5&&!search.domains.includes(d))throw Error('Puedes seleccionar hasta cinco portales.');if(!markets[search.country].sources.some(x=>x[1]===d)&&!suggestedCustom.includes(d))setSuggestedCustom(prev=>[...prev,d]);if(!search.domains.includes(d))setSearchField('domains',[...search.domains,d]);setCustom('');setNotice('');}catch(e){setNotice(e.message);}}
  async function runSearch(){return perform(async()=>{
-  setMatches(null);setSelected([]);
+  setMatches(null);setSelected([]);setReview([]);setDirectSearch(null);setPartial(false);
   const r=await fetch(apiUrl(),{method:'POST',headers:{Authorization:'Bearer '+token.current.access_token,'Content-Type':'application/json'},body:JSON.stringify(search),signal:globalThis.AbortSignal?.timeout?.(85000)});
   const data=await r.json().catch(()=>({}));if(!r.ok||!Array.isArray(data.results))throw Error(data.error||'No se pudo consultar la web. Inténtalo otra vez.');
-  if(mounted.current){setMatches(data.results);setSelected(data.results.filter(x=>!saved.has(dedupKey(x.source_url))).map(x=>x.source_url));}
+  if(mounted.current){setMatches(data.results);setReview(Array.isArray(data.review)?data.review:[]);setDirectSearch(data.directSearch||null);setPartial(!!data.partial);setSelected(data.results.filter(x=>!saved.has(dedupKey(x.source_url))).map(x=>x.source_url));}
  });}
  async function saveResults(){return perform(async()=>{
   const results=matches.filter(r=>selected.includes(r.source_url)&&!saved.has(dedupKey(r.source_url)));
@@ -45,6 +45,7 @@ export default function Radar({session,onBack,onTop}){
   if(!mounted.current)return;
   setRows(old=>[...added,...old.filter(r=>!added.some(a=>a.id===r.id))]);setSelected([]);setFilters(defaults);setLimit(40);setView('list');setScreen('home');onTop?.();setNotice(added.length?added.length+' prospectos añadidos.':'Los anuncios ya estaban guardados.');
  });}
+ function reviewEntry(row){setDraft({...row,listing_date:''});setConfirmation(false);show('manual');}
  function newEntry(){setDraft({source_url:'',title:'',country:search.country,city:search.city,neighborhood:'',property_type:'Casa',price:'',currency:markets[search.country]?.currency||'USD',bedrooms:'',bathrooms:'',area:'',listing_date:''});setConfirmation(false);show('manual');}
  function openFollow(r){setFollow({row:r,stage:r.stage,followup_date:r.followup_date||'',next_action:r.next_action,notes:r.notes,event:''});show('follow');}
  function setDraftField(k,v){setDraft(p=>({...p,[k]:v}));}
@@ -56,7 +57,7 @@ export default function Radar({session,onBack,onTop}){
  });}
  async function saveManual(){return perform(async()=>{
   if(!confirmation)throw Error('Confirma que el anuncio es de un propietario particular y que está en venta.');
-  const listing={...cleanListing({...draft,owner_evidence:'Particular confirmado por el agente'}),listing_date:normalizeDate(draft.listing_date)};
+  const listing={...cleanListing({...draft,owner_evidence:draft.review_required?draft.owner_evidence.replace(/^Particular indexado/,'Particular · Revisado').replace('Particular según índice público','Particular confirmado por el agente'):'Particular confirmado por el agente'}),listing_date:normalizeDate(draft.listing_date)};
   if(listing.listing_date&&listing.listing_date>today)throw Error('La fecha de publicación no puede ser futura.');
   if(saved.has(dedupKey(listing.source_url)))throw Error('Ese anuncio ya está guardado.');
   const result=await addRadar(token.current,[listing]);
@@ -97,10 +98,14 @@ export default function Radar({session,onBack,onTop}){
  {choose([['Ambos','Casa o departamento'],...types.map(t=>[t,t])],search.type,x=>setSearchField('type',x))}
  {!!search.country&&<><Text style={s.label}>Portales · {search.domains.length}/5 seleccionados</Text><View style={s.wrap}>{[...markets[search.country].sources,...suggestedCustom.map(d=>[d,d])].map(([label,d])=>control(label,()=>togglePortal(d),{key:d,selected:search.domains.includes(d),disabled:busy}))}</View>
  {field('Otro portal (opcional)',custom,setCustom,{placeholder:'dominio-del-portal.com',autoCapitalize:'none',keyboardType:'url',maxLength:245,editable:!busy})}{control('Añadir portal',registerDomain,{disabled:busy||!custom.trim()})}</>}
- <View style={s.wrap}>{control('Volver al radar',()=>show('home'),{disabled:busy})}{control(busy&&!matches?'Buscando…':'Buscar particulares',runSearch,{primary:true,disabled:busy||!search.country||!search.city.trim()||!search.domains.length})}</View><Text style={s.muted}>Hasta 8 búsquedas al día. No incluye anuncios que no se puedan verificar en sus páginas públicas.</Text></View>
- {matches&&<View style={s.panel}><Text style={s.title}>{matches.length} coincidencias con indicios de particular</Text><Text style={s.muted}>{matches.length?'Abre la fuente para confirmar el anuncio y su disponibilidad. Marca las fichas que quieras guardar.':'No se encontró evidencia suficiente. No añadimos anuncios de agencias ni anuncios dudosos para completar el listado.'}</Text>
+ <View style={s.wrap}>{control('Volver al radar',()=>show('home'),{disabled:busy})}{control(busy&&!matches?'Buscando…':'Buscar particulares',runSearch,{primary:true,disabled:busy||!search.country||!search.city.trim()||!search.domains.length})}</View><Text style={s.muted}>Hasta 8 búsquedas al día. Si el portal no permite comprobar una ficha, ONE la separa de las verificadas.</Text></View>
+ {matches&&<View style={s.panel}><Text style={s.title}>{matches.length} {matches.length===1?'anuncio comprobado':'anuncios comprobados'}</Text><Text style={s.muted}>{matches.length?'ONE pudo abrir estas fichas. Comprueba su disponibilidad antes de contactar.':review.length?'Hay candidatos, pero ONE no pudo abrir sus fichas para comprobarlos. Revísalos abajo.':'ONE no pudo comprobar coincidencias en esta búsqueda. Eso no significa que no haya anuncios.'}</Text>
+ {partial&&<Text style={s.muted}>No se completó toda la consulta a los portales.</Text>}
  {matches.map(r=>{let taken=saved.has(dedupKey(r.source_url)),checked=selected.includes(r.source_url);return <View key={r.source_url} style={s.item}><Text style={s.label}>{r.title}</Text><Text style={s.muted}>{r.city} · {formatPrice(r)}</Text><Text style={s.muted}>{r.owner_evidence}</Text><Text style={s.muted}>{publicationLabel(r.listing_date,today)}</Text><View style={s.wrap}>{control(taken?'Ya en el radar':checked?'Seleccionado':'Seleccionar',()=>setSelected(prev=>checked?prev.filter(x=>x!==r.source_url):[...prev,r.source_url]),{selected:checked,disabled:taken||busy})}{control('Fuente: '+portal(r.source_url),()=>open(r.source_url))}</View></View>})}
- {!!selected.length&&control('Guardar '+selected.length+' en el radar',saveResults,{primary:true,disabled:busy})}</View>}
+ {!!selected.length&&control('Guardar '+selected.length+' en el radar',saveResults,{primary:true,disabled:busy})}
+ {!!review.length&&<><Text style={s.title}>Por comprobar · {review.length}</Text><Text style={s.muted}>Las fuentes públicas los identifican como particulares, pero ONE no pudo comprobar la ficha actual. Confirma la venta y el anunciante antes de guardarlos.</Text>{review.map(r=><View key={r.source_url} style={s.item}><Text style={s.label}>{r.title}</Text><Text style={s.muted}>{r.city} · {formatPrice(r)}</Text><Text style={s.muted}>{r.owner_evidence}</Text><View style={s.wrap}>{control('Abrir anuncio original',()=>open(r.source_url))}{control(saved.has(dedupKey(r.source_url))?'Ya en el radar':'Revisar para guardar',()=>reviewEntry(r),{disabled:busy||saved.has(dedupKey(r.source_url))})}</View></View>)}</>}
+ {directSearch&&control('Ver filtro de dueños en InfoCasas',()=>open(directSearch))}</View>}
+
  </>}
  {screen==='manual'&&draft&&<View style={s.panel}><Text style={s.title}>Añadir anuncio de particular</Text><Text style={s.muted}>Añade una ficha residencial en venta que hayas comprobado. No registres datos de contacto del anunciante.</Text>
  {locationPicker(draft.country,v=>setDraft(p=>({...p,country:v,currency:markets[v].currency})))}
@@ -117,7 +122,7 @@ export default function Radar({session,onBack,onTop}){
  {field('Superficie (m²)',draft.area,v=>setDraftField('area',v),{keyboardType:'decimal-pad',maxLength:14})}
  {field('Fecha original del anuncio (opcional)',draft.listing_date,v=>setDraftField('listing_date',v),{placeholder:'AAAA-MM-DD',maxLength:10})}
  {control(confirmation?'Particular verificado':'Confirmar que es un particular',()=>setConfirmation(!confirmation),{selected:confirmation,disabled:busy})}
- <View style={s.wrap}>{control('Cancelar',()=>show('home'),{disabled:busy})}{control('Añadir al radar',saveManual,{primary:true,disabled:busy||!confirmation})}</View></View>}
+ <View style={s.wrap}>{control('Cancelar',()=>show(draft.review_required?'search':'home'),{disabled:busy})}{control('Añadir al radar',saveManual,{primary:true,disabled:busy||!confirmation})}</View></View>}
  {screen==='follow'&&follow&&<View style={s.panel}><Text style={s.kicker}>{portal(follow.row.source_url)} · {follow.row.city}</Text><Text style={s.title}>{follow.row.title}</Text><Text style={s.muted}>{formatPrice(follow.row)} · {follow.row.owner_evidence}</Text><Text style={s.muted}>{publicationLabel(follow.row.listing_date,today)}</Text>{control('Abrir anuncio original',()=>open(follow.row.source_url))}
  <Text style={s.label}>Etapa de captación</Text>{choose(Object.entries(stages),follow.stage,v=>setFollowField('stage',v))}
  {field('Próxima acción',follow.next_action,v=>setFollowField('next_action',v),{placeholder:'Ej. Preparar valoración',maxLength:200})}

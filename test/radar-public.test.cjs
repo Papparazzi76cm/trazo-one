@@ -20,3 +20,22 @@ test('descarta retirados y redirecciones, y señala negativas a intermediarios s
  assert.deepEqual(await confirmPublicListings([row],async()=>({type:'text/html',url:url+'/different',body:Buffer.from(sample('Dueño directo.'))})),[]);
  assert.deepEqual(await confirmPublicListings([row],async()=>{throw Error('HTTP 403')}),[]);
 });
+test('separa bloqueo del portal de la ficha retirada y conserva la preferencia del dueño',async()=>{
+ const {classifyPublicListings}=require('../lib/radar-public.cjs');
+ const row={source_url:url,indexed_preference:'no-agencies',listing_date:'2026-12-01'};
+ const blocked=await classifyPublicListings([row],async()=>{throw Error('HTTP 403')});
+ assert.equal(blocked.results.length,0);assert.equal(blocked.review.length,1);assert.equal(blocked.review[0].listing_date,null);
+ assert.match(blocked.review[0].owner_evidence,/no contacten agencias/);
+ for(const reader of [async()=>{throw Error('HTTP 404')},async()=>({type:'text/html',url,body:sample('Dueño directo.').replace('<main>','<main><h4>EXPIRADO</h4>')})])assert.deepEqual(await classifyPublicListings([row],reader),{results:[],review:[]});
+});
+test('el filtro seleccionado de InfoCasas aporta fichas concretas, no anuncios mezclados ni otras ciudades',()=>{
+ const {extractCatalog,catalogUrls}=require('../lib/radar-catalog.cjs');
+ const settings={country:'PY',city:'Asunción',type:'Ambos',domains:['infocasas.com.py']};
+ const tile=(id,loc,tag)=>`<article class="listingCard"><a href="/venta-ficha/${id}"><span class="lc-location">${loc}</span><span class="lc-description">${tag}</span><span class="main-price">U$S 120.000</span></a></article>`;
+ const html=tile('1111111','Apartamento en Herrera, Asunción','Dueño directo. Sin intermediarios')+tile('2222222','Casa en Centro, Luque','Dueño directo')+tile('3333333','Casa en Herrera, Asunción','Bonita casa sin evidencia')+tile('4444444','Terreno en Herrera, Asunción','Dueño directo')+tile('5555555','Casa en Herrera, Asunción','Dueño directo, anunciado por una inmobiliaria');
+ assert.equal(catalogUrls(settings).length,2);
+ assert.equal(catalogUrls({...settings,domains:['clasipar.paraguay.com']}).length,0);
+ const rows=extractCatalog(html,settings);
+ assert.equal(rows.length,1);assert.equal(rows[0].indexed_preference,'without');assert.equal(rows[0].price,120000);
+ assert.equal(extractCatalog(html,{...settings,type:'Casa'}).length,0);
+});
