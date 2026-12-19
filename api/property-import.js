@@ -15,6 +15,7 @@ async function get(raw,max,redirects=0,referer=''){
 }
 const fields=['title','property_type','operation','price','currency','address','area','city','department','country','latitude','longitude','built_area','land_area','bedrooms','bathrooms','parking','features','description'];
 module.exports=async(req,res)=>{
+if(req.query?.radar==='1')return require('../lib/radar-search.cjs')(req,res);
 res.setHeader('Cache-Control','no-store');if(req.method!=='POST')return res.status(405).end();
 const auth=req.headers.authorization||'';if(!auth.startsWith('Bearer '))return res.status(401).json({error:'Inicia sesión'});
 try{const headers={apikey:KEY,Authorization:auth,'Content-Type':'application/json'};
