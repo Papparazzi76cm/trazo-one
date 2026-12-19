@@ -1,4 +1,5 @@
 {
+  "functions": { "api/radar-search.js": { "maxDuration": 90 } },
   "routes": [
     {
       "src": "^/backend/auth/v1/token$",
