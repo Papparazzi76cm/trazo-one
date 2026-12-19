@@ -57,3 +57,12 @@ test('muestra la fecha original y calcula antigüedad sin confundirla con la con
  assert.equal(publicationLabel('2026-12-19','2026-12-19'),'Publicado el 19/12/2026 · hoy');
  for(const d of [null,'ayer','2026-12-20','2026-11-31'])assert.equal(publicationLabel(d,'2026-12-19'),'Fecha de publicación no disponible');
 });
+
+test('interpreta variantes de Asunción como municipio capital, no como Gran Asunción',()=>{
+ for(const city of ['Asunción','Asunción Central','Asunción (Capital)','Asunción, capital','Ciudad de Asunción']){
+   const p={country:'PY',city,type:'Ambos',domains:['infocasas.com.py']};
+   assert.equal(searchInput(p).city,'Asunción');
+   assert.throws(()=>searchInput({...p,zone:'Luque'}),/capital/);
+ }
+ assert.equal(searchInput({country:'PY',city:'Luque',type:'Ambos',domains:['infocasas.com.py']}).city,'Luque');
+});

@@ -4,14 +4,15 @@ const actor=/\b(?:dueno(?:\s+directo|\s+vende)|propietari[oa](?:\s+direct[oa]|\s
 const ownerRefusal=/\b(?:abstenerse(?: de contactar)?(?: (?:las|los|de))? (?:agencias|inmobiliarias|intermediarios)|(?:no|sin) (?:agencias|inmobiliarias|intermediarios))\b/gi;
 const exclude=/\b(?:inmobiliari[oa]|agencia|corredor(?:a)?|broker|asesor(?:a)?|agente|remax|century\s*21|promotora|constructora|intermediari[oa]|fsbo\s+service)\b/i;
 const aliases={MX:{cdmx:'ciudad de mexico','mexico df':'ciudad de mexico'},AR:{caba:'ciudad autonoma de buenos aires','buenos aires capital':'ciudad autonoma de buenos aires','capital federal':'ciudad autonoma de buenos aires'},DO:{'santo domingo de guzman':'santo domingo'}};
-const canonicalCity=(country,city)=>aliases[country]?.[norm(city)]||(country==='PY'&&/^(?:ciudad de asuncion|asuncion(?:[, ]+capital)|capital asuncion)$/.test(norm(city))?'asuncion':norm(city));
+const isAsuncion=x=>/^(?:(?:ciudad de )?asuncion(?:[, ]+(?:\(?capital\)?|central))?|capital asuncion)$/.test(norm(x));
+const canonicalCity=(country,city)=>aliases[country]?.[norm(city)]||(country==='PY'&&isAsuncion(city)?'asuncion':norm(city));
 const safeLocal=x=>typeof x==='string'&&/^[\p{L}\p{M}\p{N} ()/.,'’\-]{2,90}$/u.test(x)&&!/[0-9]{5,}/.test(x);
 export function searchInput(body){
  const country=String(body?.country||''),city=String(body?.city||'').trim(),zone=String(body?.zone||'').trim(),type=String(body?.type||'');
  if(!Object.hasOwn(markets,country)||!safeLocal(city)||(zone&&!safeLocal(zone))||!['Casa','Departamento','Ambos'].includes(type))throw Error('Indica un país, una ciudad y un tipo de vivienda válidos.');
  if(outsideAsuncion(country,canonicalCity(country,city),zone))throw Error('Ese barrio no corresponde a Asunción capital.');
  if(!Array.isArray(body?.domains)||!body.domains.length||body.domains.length>5||body.domains.some(d=>typeof d!=='string'))throw Error('Elige entre uno y cinco portales.');
- return {country,city,zone,type,domains:[...new Set(body.domains.map(domain))]};
+ return {country,city:country==='PY'&&isAsuncion(city)?'Asunción':city,zone,type,domains:[...new Set(body.domains.map(domain))]};
 }
 export const inDomain=(s,d)=>s===d||s.endsWith('.'+d);
 export function searchRequest(input,model='gpt-5.4-mini'){
