@@ -63,7 +63,7 @@ export function filterRows(rows,f,today){
 }
 export function csvExport(rows){
  const columns=['Vivienda','País','Ciudad','Barrio','Tipo','Portal','Anunciante','Moneda','Precio','Dormitorios','Baños','m2','Etapa','Fecha','Siguiente acción','Notas','URL'];
- const data=rows.map(r=>[r.title,markets[r.country].name,r.city,r.neighborhood,r.property_type,portal(r.source_url),'Particular',r.currency,r.price,r.bedrooms,r.bathrooms,r.area,stages[r.stage],r.followup_date,r.next_action,r.notes,r.source_url]);
+ const data=rows.map(r=>[r.title,markets[r.country].name,r.city,r.neighborhood,r.property_type,portal(r.source_url),r.owner_evidence,r.currency,r.price,r.bedrooms,r.bathrooms,r.area,stages[r.stage],r.followup_date,r.next_action,r.notes,r.source_url]);
  const cell=v=>{let s=String(v??'');if(/^\s*[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};
  return '\ufeff'+[columns,...data].map(line=>line.map(cell).join(';')).join('\r\n');
 }
