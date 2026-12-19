@@ -33,7 +33,8 @@ test('el filtro seleccionado de InfoCasas aporta fichas concretas, no anuncios m
  const settings={country:'PY',city:'Asunción',type:'Ambos',domains:['infocasas.com.py']};
  const tile=(id,loc,tag)=>`<article class="listingCard"><a href="/venta-ficha/${id}"><span class="lc-location">${loc}</span><span class="lc-description">${tag}</span><span class="main-price">U$S 120.000</span></a></article>`;
  const html=tile('1111111','Apartamento en Herrera, Asunción','Dueño directo. Sin intermediarios')+tile('2222222','Casa en Centro, Luque','Dueño directo')+tile('3333333','Casa en Herrera, Asunción','Bonita casa sin evidencia')+tile('4444444','Terreno en Herrera, Asunción','Dueño directo')+tile('5555555','Casa en Herrera, Asunción','Dueño directo, anunciado por una inmobiliaria');
- assert.equal(catalogUrls(settings).length,2);
+ assert.equal(catalogUrls(settings).length,3);
+ assert.match(catalogUrls({...settings,type:'Casa'})[0],/\/casas\//);
  assert.equal(catalogUrls({...settings,domains:['clasipar.paraguay.com']}).length,0);
  const rows=extractCatalog(html,settings);
  assert.equal(rows.length,1);assert.equal(rows[0].indexed_preference,'without');assert.equal(rows[0].price,120000);
