@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {markets} from '../src/radar/markets.mjs';
-import {domain,cleanListing,dedupKey,listingUrl,normalizeDate,followup,filterRows,csvExport} from '../src/radar/model.mjs';
+import {domain,cleanListing,dedupKey,listingUrl,normalizeDate,publicationLabel,followup,filterRows,csvExport} from '../src/radar/model.mjs';
 import {searchInput, searchRequest, extractMatches} from '../src/radar/search.mjs';
 const a='https://www.idealista.com/inmueble/123456/';
 const b='https://www.fotocasa.es/es/comprar/vivienda/987654';
@@ -49,4 +49,11 @@ test('ficha manual, fechas y exportación tratan notas como datos',()=>{
  const saved=followup({stage:'new',revision:1,history:[]},{stage:'visit',followup_date:'2027-01-03',next_action:'Llamar',notes:'=SUM(A1)',event:'Contacto ficticio'},testTime.toISOString());
  assert.equal(saved.revision,2);assert.equal(saved.history.length,2);
  const row={...f,...saved};assert.deepEqual(filterRows([row],{query:'valladolid',due:true},'2027-01-03'),[row]);assert.ok(csvExport([row]).includes('"\'=SUM(A1)"'));
+});
+
+test('muestra la fecha original y calcula antigüedad sin confundirla con la consulta',()=>{
+ assert.equal(publicationLabel('2026-12-01','2026-12-19'),'Publicado el 01/12/2026 · hace 18 días');
+ assert.equal(publicationLabel('2026-12-18','2026-12-19'),'Publicado el 18/12/2026 · hace 1 día');
+ assert.equal(publicationLabel('2026-12-19','2026-12-19'),'Publicado el 19/12/2026 · hoy');
+ for(const d of [null,'ayer','2026-12-20','2026-11-31'])assert.equal(publicationLabel(d,'2026-12-19'),'Fecha de publicación no disponible');
 });

@@ -34,6 +34,13 @@ export function normalizeDate(x){
  if(Number.isNaN(+parsed)||parsed.toISOString().slice(0,10)!==d)throw Error('La fecha indicada no existe.');
  return d;
 }
+export function publicationLabel(value,today=cityToday()){
+ let d;try{d=normalizeDate(value);}catch{}
+ if(!d||d>today)return 'Fecha de publicación no disponible';
+ const [y,m,a]=d.split('-');
+ const days=Math.round((Date.parse(today+'T00:00:00Z')-Date.parse(d+'T00:00:00Z'))/86400000);
+ return 'Publicado el '+a+'/'+m+'/'+y+' · '+(days===0?'hoy':days===1?'hace 1 día':'hace '+days+' días');
+}
 function num(raw,label,{max=9999999999999,min=1,integer=false}={}){
  let val=String(raw??'').trim();if(!val)return null;
  if(/^\d{1,3}(\.\d{3})+(,\d{1,2})?$/.test(val)&&label==='precio')val=val.replace(/\./g,'').replace(',','.');
@@ -62,8 +69,8 @@ export function filterRows(rows,f,today){
  return rows.filter(r=>(!f.query||norm(r.title+' '+r.neighborhood+' '+r.city+' '+markets[r.country]?.name).includes(norm(f.query)))&&(!f.type||f.type===r.property_type)&&(!f.portal||f.portal===portal(r.source_url))&&(!f.country||f.country===r.country)&&(!f.stage||f.stage===r.stage)&&(!f.due||due(r,today))).sort((a,b)=>Number(due(b,today))-Number(due(a,today))||(b.listing_date||'').localeCompare(a.listing_date||'')||a.title.localeCompare(b.title,'es'));
 }
 export function csvExport(rows){
- const columns=['Vivienda','País','Ciudad','Barrio','Tipo','Portal','Anunciante','Moneda','Precio','Dormitorios','Baños','m2','Etapa','Fecha','Siguiente acción','Notas','URL'];
- const data=rows.map(r=>[r.title,markets[r.country].name,r.city,r.neighborhood,r.property_type,portal(r.source_url),r.owner_evidence,r.currency,r.price,r.bedrooms,r.bathrooms,r.area,stages[r.stage],r.followup_date,r.next_action,r.notes,r.source_url]);
+ const columns=['Vivienda','País','Ciudad','Barrio','Tipo','Portal','Anunciante','Moneda','Precio','Dormitorios','Baños','m2','Fecha de publicación','Etapa','Fecha','Siguiente acción','Notas','URL'];
+ const data=rows.map(r=>[r.title,markets[r.country].name,r.city,r.neighborhood,r.property_type,portal(r.source_url),r.owner_evidence,r.currency,r.price,r.bedrooms,r.bathrooms,r.area,r.listing_date,stages[r.stage],r.followup_date,r.next_action,r.notes,r.source_url]);
  const cell=v=>{let s=String(v??'');if(/^\s*[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};
  return '\ufeff'+[columns,...data].map(line=>line.map(cell).join(';')).join('\r\n');
 }
