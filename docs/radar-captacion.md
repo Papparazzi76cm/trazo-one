@@ -8,3 +8,5 @@ En ONE: **Más → Radar de captación**. No requiere cuenta adicional. El radar
 - Pruebas: `node --test test/radar.test.mjs`, `node test/radar-db.mjs` (PGlite), `npm run build`.
 
 - En Asunción, cuando se selecciona InfoCasas, también se consulta su filtro público de dueños. Las fichas con evidencia explícita que no pueden abrirse se muestran aparte como **Por comprobar**: no se cuentan como verificadas ni se guardan automáticamente. Las fichas retiradas o redirigidas se descartan.
+
+- Para España, si el agente selecciona Fotocasa, se consulta también su catálogo público de particulares del municipio. Solo pasan fichas marcadas como particulares por el portal (no los bloques de agencias intercalados), y la ficha se comprueba por separado. Se usa la fecha original cuando está publicada, no la de renovación. Los otros portales siguen por búsqueda web según disponibilidad de sus páginas públicas.
