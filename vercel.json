@@ -1,5 +1,7 @@
 {
+  "functions": { "api/property-import.js": { "maxDuration": 90 } },
   "routes": [
+    { "src": "^/api/radar-search/?$", "dest": "/api/property-import?radar=1" },
     {
       "src": "^/backend/auth/v1/token$",
       "dest": "https://ujdddpoxzckebuxwhiak.supabase.co/auth/v1/token",

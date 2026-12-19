@@ -5,6 +5,7 @@ import SmartInput from './src/SmartInput';
 import Profile from './src/Profile';
 import Clients from './src/Clients';
 import Connections from './src/Connections';
+import Radar from './src/radar/Radar';
 import DealDesk from './src/commercial/DealDesk';
 import Properties from './src/Properties';
 import MarketingHub from './src/MarketingHub';
@@ -51,13 +52,14 @@ function MainApp(){
  {tab==='Expedientes'&&<DealDesk key={session.user.id+'-expedientes'} session={session} contacts={data.leads} properties={data.properties} openId={commercialEntry.id} initialSection={commercialEntry.section} onHome={()=>go('Inicio')}/>}
  {tab==='Clientes'&&<Clients properties={data.properties} session={session} rows={data.leads} onReload={async()=>setData(await cloud.load(session))}/>}
  {tab==='Agenda'&&<>{input('agenda','Nueva actividad','Fecha, hora y descripción')}{list('agenda')}</>}
+ {tab==='Radar de captación'&&<Radar key={session.user.id+'-radar'} session={session} onBack={()=>go('Más')} onTop={()=>mainScrollRef.current?.scrollTo({y:0,animated:false})}/>}
  {tab==='Cuaderno de prospección'&&<>{input('field','Nueva oportunidad','Observaciones')}{list('field')}</>}
  {tab==='Cartera'&&<Properties scrollRef={mainScrollRef} scrollMetrics={scrollMetrics} session={session} rows={data.properties} clients={data.leads} onMarketing={p=>openMarketing(p.id,'properties')} onReload={async()=>setData(await cloud.load(session))}/>}
  {tab==='Chats'&&<><View style={s.hero}><Text style={s.cardTitle}>WhatsApp AI</Text><Text style={s.muted}>Sin conexión a Meta. Los modos son una configuración de demostración y no envían mensajes.</Text></View>{['Manual','Copiloto','Autónomo'].map(m=><TouchableOpacity key={m} style={s.card} onPress={()=>setMode(m)}><Text style={s.cardTitle}>{mode===m?'● ':'○ '}{m}</Text></TouchableOpacity>)}</>}
  {tab==='Estudio'&&<><View style={s.wrap}>{['Marketing','Fotografía','Vídeo','Mercado'].map(t=><View key={t}>{button(t,()=>setStudioMode(t),studioMode===t)}</View>)}</View>{studioMode==='Marketing'&&<MarketingHub key={session.user.id+':'+(marketingContext.propertyId||'all')+':'+marketingContext.area} session={session} properties={data.properties} initialArea={marketingContext.area} initialProperty={marketingContext.propertyId}/>}{studioMode==='Fotografía'&&<PhotoStudio session={session} properties={data.properties} onReload={async()=>setData(await cloud.load(session))}/ >}{studioMode==='Vídeo'&&<VideoStudio session={session} properties={data.properties}/>}{studioMode==='Mercado'&&<View style={s.card}><Text style={s.cardTitle}>Análisis comparativo de mercado</Text><Text style={s.muted}>Guarda comparables, ajustes y rango de valoración en el expediente del propietario.</Text>{button('Abrir captación y ACM',()=>openCommercial(null,'capture'),true)}</View>}</>}
  {tab==='Perfil profesional'&&<Profile key={session.user.id} session={session}/>}
  {tab==='Conexiones'&&<Connections key={session.user.id} session={session} onReload={async()=>setData(await cloud.load(session))} onBack={()=>go('Más')}/>}
- {tab==='Más'&&<>{['Perfil profesional','Expedientes','Clientes','Cuaderno de prospección','Cartera','Marketing','Conexiones'].map(t=><View key={t}>{card(t,'Abrir módulo',()=>t==='Expedientes'?openCommercial():t==='Marketing'?openMarketing():go(t))}</View>)}<View style={s.card}><Text style={s.cardTitle}>Cuenta profesional · v0.2</Text><Text style={s.muted}>{session.user.email}</Text>{button('Cerrar sesión',signout)}</View></>}
+ {tab==='Más'&&<>{['Perfil profesional','Expedientes','Clientes','Radar de captación','Cuaderno de prospección','Cartera','Marketing','Conexiones'].map(t=><View key={t}>{card(t,t==='Radar de captación'?'Buscar viviendas de particulares y hacer seguimiento':'Abrir módulo',()=>t==='Expedientes'?openCommercial():t==='Marketing'?openMarketing():go(t))}</View>)}<View style={s.card}><Text style={s.cardTitle}>Cuenta profesional · v0.2</Text><Text style={s.muted}>{session.user.email}</Text>{button('Cerrar sesión',signout)}</View></>}
  </>}
  </ScrollView><View style={s.nav}>{tabs.map(t=><TouchableOpacity key={t} onPress={()=>go(t)} style={s.navItem}><Text style={{color:tab===t?'#ff3046':'#a1a1aa',fontWeight:'700',fontSize:12}}>{t}</Text></TouchableOpacity>)}</View></SafeAreaView>
 }
