@@ -36,7 +36,8 @@ test('el filtro seleccionado de InfoCasas aporta fichas concretas, no anuncios m
  assert.equal(catalogUrls(settings).length,3);
  assert.match(catalogUrls({...settings,type:'Casa'})[0],/\/casas\//);
  assert.equal(catalogUrls({...settings,domains:['clasipar.paraguay.com']}).length,0);
- const rows=extractCatalog(html,settings);
+ const misleading=tile('8888888','Casa en Asunción, Asunción','Venta directa del propietario').replace('/venta-ficha/','/duplex-luque-canada-garay/');
+ const rows=extractCatalog(html+misleading,settings);
  assert.equal(rows.length,1);assert.equal(rows[0].indexed_preference,'without');assert.equal(rows[0].price,120000);
  assert.equal(extractCatalog(html,{...settings,type:'Casa'}).length,0);
 });
