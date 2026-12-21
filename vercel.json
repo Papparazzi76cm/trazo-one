@@ -433,6 +433,10 @@
       "dest": "/api/ecard?showcase=media&slug=$1&slot=$2"
     },
     {
+      "src": "^/inmueble/([a-z0-9][a-z0-9-]{9,89})/asistente/?$",
+      "dest": "/api/ecard?showcase=voice&slug=$1"
+    },
+    {
       "src": "^/inmueble/([a-z0-9][a-z0-9-]{9,89})/?$",
       "dest": "/api/ecard?showcase=view&slug=$1"
     },
@@ -461,3 +465,4 @@
     }
   ]
 }
+

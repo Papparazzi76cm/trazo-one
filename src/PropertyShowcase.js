@@ -44,14 +44,14 @@ export default function PropertyShowcase({session,property,mediaAssets=[]}){
   else change('photoIds',[...selected,id]);
  }
  const field=(k,caption,multi=false,maxLength=350)=><View style={s.field}><Text style={s.label}>{caption}</Text><TextInput accessibilityLabel={caption} value={options[k]||''} editable={!busy} placeholder={k==='videoUrl'?'https://…':undefined} placeholderTextColor="#a1a1aa" onChangeText={v=>change(k,v)} style={[s.input,multi&&s.multi]} multiline={multi} maxLength={maxLength} autoCapitalize={k==='videoUrl'?'none':'sentences'}/></View>;
- async function share(){
-  if(!isLink(info?.url))throw Error('Publica primero el escaparate.');
+ async function share(url=info?.url){
+  if(!isLink(url))throw Error('Publica primero el escaparate.');
   if(Platform.OS==='web'){
-   if(globalThis.navigator?.share){try{await navigator.share({title:options?.title||property.title,url:info.url});return;}catch(e){if(e.name==='AbortError')return;}}
-   if(globalThis.navigator?.clipboard){await navigator.clipboard.writeText(info.url);setNotice('Enlace copiado.');return;}
+   if(globalThis.navigator?.share){try{await navigator.share({title:options?.title||property.title,url});return;}catch(e){if(e.name==='AbortError')return;}}
+   if(globalThis.navigator?.clipboard){await navigator.clipboard.writeText(url);setNotice('Enlace copiado.');return;}
    throw Error('Selecciona el enlace visible para copiarlo.');
   }
-  await Share.share({title:options?.title||property.title,message:info.url});
+  await Share.share({title:options?.title||property.title,message:url});
  }
  return <View style={s.panel}><Text style={s.heading}>Escaparate ONE</Text><Text style={s.text}>Una página para este inmueble con tu identidad profesional. No se publica al generar.</Text>
  {!open&&btn('Generar landing',load,{primary:true,disabled:busy})}
@@ -62,6 +62,9 @@ export default function PropertyShowcase({session,property,mediaAssets=[]}){
  {field('title','Título público',false,160)}
  {field('description','Descripción pública',true,2400)}
  <View style={s.row}>{Object.keys(modeLabel).map(name=>{const k=keyToOption[name],disabled=busy||name==='logo'&&!info.canLogo||name==='phone'&&!info.canPhone||name==='email'&&!info.canEmail;return <View key={name}>{btn((options[k]?'✓ ':'')+modeLabel[name],()=>change(k,!options[k]),{disabled,selected:!!options[k]})}</View>})}</View>
+ <Text style={s.label}>Asistente de voz por inmueble (piloto)</Text>
+ {btn((options.voiceEnabled?'✓ ':'')+'Activar asistente de voz y texto',()=>change('voiceEnabled',!options.voiceEnabled),{disabled:busy,selected:!!options.voiceEnabled})}
+ {options.voiceEnabled&&<Text style={s.text}>Responde con los datos públicos que apruebes aquí. Obtendrás un enlace directo para las pautas de Meta. El visitante debe permitir el micrófono o escribir. No se graban llamadas; las transcripciones se conservan hasta 7 días. Activa un teléfono o correo profesional para que pueda contactar contigo. Uso piloto compartido, 10 conversaciones al día.</Text>}
  {options.showAddress&&<Text style={s.alert}>La dirección quedará visible para cualquiera que tenga el enlace.</Text>}
  <Text style={s.label}>Galería · {selected.length} fotos. La primera será la portada.</Text>
  <View style={s.row}>{btn(expanded?'Ocultar selector':'Elegir fotos y portada',()=>setExpanded(!expanded),{disabled:busy})}{btn('Usar portada y galería de Cartera',()=>change('photoIds',null),{disabled:busy})}</View>
@@ -91,10 +94,10 @@ export default function PropertyShowcase({session,property,mediaAssets=[]}){
  {btn(info.url?'Publicar actualización':'Publicar escaparate',()=>setDecision('publish'),{primary:true,disabled:busy||dirty||!preview||!selected.length||!info.ownerHasProfile})}
  </>}
  {!allowed&&<Text style={s.alert}>El inmueble ya no está disponible o reservado. El dominio no muestra su escaparate al público.</Text>}
- {isLink(info.url)&&<><Text style={s.label}>Enlace publicado</Text><Text selectable style={s.text}>{info.url}</Text><View style={s.row}>{btn('Abrir página',()=>run(()=>Linking.openURL(info.url)),{disabled:busy})}{btn('Compartir enlace',()=>run(share),{primary:true,disabled:busy})}{btn('Retirar página',()=>setDecision('withdraw'),{disabled:busy})}</View></>}
- {decision&&<View style={s.confirm}><Text style={s.label}>{decision==='publish'?'Cualquier persona con el enlace podrá ver la información y los archivos seleccionados. ¿Confirmas la publicación?':'Al retirar este escaparate, el enlace dejará de mostrar el inmueble. Podrás volver a publicarlo con la misma dirección.'}</Text><View style={s.row}>{btn(decision==='publish'?'Confirmar publicación':'Confirmar retirada',()=>run(async()=>{
+ {isLink(info.url)&&<><Text style={s.label}>Enlace publicado</Text><Text selectable style={s.text}>{info.url}</Text><View style={s.row}>{btn('Abrir página',()=>run(()=>Linking.openURL(info.url)),{disabled:busy})}{btn('Compartir enlace',()=>run(()=>share()),{primary:true,disabled:busy})}{btn('Retirar página',()=>setDecision('withdraw'),{disabled:busy})}</View>{isLink(info.voiceUrl)&&<><Text style={s.label}>Enlace directo para anuncios · Asistente IA</Text><Text selectable style={s.text}>{info.voiceUrl}</Text><View style={s.row}>{btn('Probar asistente',()=>run(()=>Linking.openURL(info.voiceUrl)),{disabled:busy})}{btn('Compartir enlace del asistente',()=>run(()=>share(info.voiceUrl)),{primary:true,disabled:busy})}</View></>}</>}
+ {decision&&<View style={s.confirm}><Text style={s.label}>{decision==='publish'?'Cualquier persona con el enlace podrá ver la información y los archivos seleccionados. Si activas el asistente, los datos públicos seleccionados se comparten con el proveedor de IA al iniciar la conversación. ¿Confirmas la publicación?':'Al retirar este escaparate, el enlace dejará de mostrar el inmueble. Podrás volver a publicarlo con la misma dirección.'}</Text><View style={s.row}>{btn(decision==='publish'?'Confirmar publicación':'Confirmar retirada',()=>run(async()=>{
   const r=await api(decision,{options,confirm:true});if(!alive.current)return;
-  setInfo(v=>({...v,url:r.url??null,publishedAt:r.publishedAt??null}));setDecision(null);
+  setInfo(v=>({...v,url:r.url??null,voiceUrl:r.voiceUrl??null,publishedAt:r.publishedAt??null}));setDecision(null);
   setNotice(decision==='publish'?'Escaparate publicado. Ya puedes compartir el enlace.':'Escaparate retirado. El borrador se conserva.');
  }),{primary:true,disabled:busy})}{btn('Cancelar',()=>setDecision(null),{disabled:busy})}</View></View>}
  </>}</>}
@@ -102,3 +105,4 @@ export default function PropertyShowcase({session,property,mediaAssets=[]}){
  </View>;
 }
 const s=StyleSheet.create({panel:{backgroundColor:'#19191f',borderColor:'#3c3b46',borderRadius:13,borderWidth:1,padding:12,gap:11},heading:{color:'#fff',fontSize:18,fontWeight:'800'},text:{color:'#e4e3e9',lineHeight:20},label:{color:'#fff',fontWeight:'700'},alert:{color:'#ffadba',lineHeight:20},field:{gap:6},input:{color:'#fff',backgroundColor:'#121217',borderColor:'#3c3b46',borderWidth:1,borderRadius:8,minHeight:44,padding:10},multi:{minHeight:99,textAlignVertical:'top'},row:{flexDirection:'row',flexWrap:'wrap',gap:7},button:{backgroundColor:'#303038',padding:10,borderRadius:8,alignSelf:'flex-start',minHeight:42,justifyContent:'center'},buttonText:{color:'#fff',fontWeight:'700'},primary:{backgroundColor:'#cd1839'},disabled:{opacity:.43},option:{gap:4,padding:8,borderRadius:8,borderWidth:1,borderColor:'#40404a',maxWidth:220},confirm:{backgroundColor:'#34202a',padding:10,borderRadius:8,gap:9},nativePreview:{padding:12,borderRadius:9,gap:7}});
+
