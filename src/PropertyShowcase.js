@@ -79,6 +79,8 @@ export default function PropertyShowcase({session,property,mediaAssets=[],onSave
  {field('title','Título público',false,160)}
  {field('description','Descripción pública',true,2400)}
  <View style={s.row}>{Object.keys(modeLabel).map(name=>{const k=keyToOption[name],disabled=busy||name==='logo'&&!info.canLogo||name==='phone'&&!info.canPhone||name==='email'&&!info.canEmail;return <View key={name}>{btn((options[k]?'✓ ':'')+modeLabel[name],()=>change(k,!options[k]),{disabled,selected:!!options[k]})}</View>})}</View>
+ {btn((options.voiceEnabled?'✓ ':'')+'Mostrar botón flotante de información y visitas',()=>change('voiceEnabled',!options.voiceEnabled),{disabled:busy,selected:!!options.voiceEnabled})}
+ {options.voiceEnabled&&<Text style={s.text}>La página mostrará la manita «Hola, estoy aquí». La conversación IA utiliza solo datos públicos; la voz está en modo de prueba para la cuenta administradora. Las visitas se confirman desde el formulario de reservas, si tienes Calendar conectado.</Text>}
  {options.showAddress&&<Text style={s.alert}>La dirección quedará visible para cualquiera que tenga el enlace.</Text>}
  <Text style={s.label}>Galería · {selected.length} fotos. La primera será la portada.</Text>
  <View style={s.row}>{btn(expanded?'Ocultar selector':'Elegir fotos y portada',()=>setExpanded(!expanded),{disabled:busy})}{btn('Usar portada y galería de Cartera',()=>change('photoIds',null),{disabled:busy})}</View>
@@ -108,10 +110,11 @@ export default function PropertyShowcase({session,property,mediaAssets=[],onSave
  {btn(info.url?'Publicar actualización':'Publicar escaparate',()=>setDecision('publish'),{primary:true,disabled:busy||dirty||!preview||!selected.length||!info.ownerHasProfile})}
  </>}
  {!allowed&&<Text style={s.alert}>El inmueble ya no está disponible o reservado. El dominio no muestra su escaparate al público.</Text>}
- {isLink(info.url)&&<><Text style={s.label}>Enlace publicado</Text><Text selectable style={s.text}>{info.url}</Text><View style={s.row}>{btn('Abrir página',()=>run(()=>Linking.openURL(info.url)),{disabled:busy})}{btn('Compartir enlace',()=>run(share),{primary:true,disabled:busy})}{btn('Retirar página',()=>setDecision('withdraw'),{disabled:busy})}</View></>}
+ {isLink(info.url)&&<><Text style={s.label}>Enlace publicado</Text><Text selectable style={s.text}>{info.url}</Text><View style={s.row}>{btn('Abrir página',()=>run(()=>Linking.openURL(info.url)),{disabled:busy})}{btn('Compartir enlace',()=>run(share),{primary:true,disabled:busy})}{info.voicePilot&&btn('Probar asistente',()=>run(()=>Linking.openURL(info.url+'?prueba=voz')),{disabled:busy})}{btn('Retirar página',()=>setDecision('withdraw'),{disabled:busy})}</View></>}
  {decision&&<View style={s.confirm}><Text style={s.label}>{decision==='publish'?'Cualquier persona con el enlace podrá ver la información y los archivos seleccionados. ¿Confirmas la publicación?':'Al retirar este escaparate, el enlace dejará de mostrar el inmueble. Podrás volver a publicarlo con la misma dirección.'}</Text><View style={s.row}>{btn(decision==='publish'?'Confirmar publicación':'Confirmar retirada',()=>run(async()=>{
   const r=await api(decision,{options,confirm:true});if(!alive.current)return;
   saveInfo(r);setDecision(null);
+  if(decision==='publish'&&allowed&&property.status==='Disponible'){try{await fetch((Platform.OS==='web'?'':ORIGIN)+'/api/visit-booking',{method:'POST',headers:{Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},body:JSON.stringify({action:'link',propertyId})});}catch{}}
   setNotice(decision==='publish'?'Escaparate publicado. Ya puedes compartir el enlace.':'Escaparate retirado. El borrador se conserva.');
  }),{primary:true,disabled:busy})}{btn('Cancelar',()=>setDecision(null),{disabled:busy})}</View></View>}
  </>}</>}

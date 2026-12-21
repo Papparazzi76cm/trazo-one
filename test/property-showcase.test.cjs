@@ -202,3 +202,23 @@ test('portfolio metadata opens only published active properties and preserves a 
  const slug='inmueble-4e8d65602b2d491d8cfd545145d6fa9b',items=fromRows([{property_id:p,slug,published_at:'2026-12-20'},{property_id:f,slug,published_at:null},{property_id:b,slug:'https://evil.example'}]);
  assert.equal(publicUrl(items[p],'Disponible'),'https://one.trazo.digital/inmueble/'+slug);assert.equal(publicUrl(items[p],'Reservado'),'https://one.trazo.digital/inmueble/'+slug);assert.equal(publicUrl(items[p],'Vendido'),null);assert.equal(publicUrl(items[f],'Disponible'),null);assert.equal(items[f].saved,true);assert.equal(items[b],undefined);assert.equal(isLink('https://one.trazo.digital/inmueble/'+slug+'/extra'),false);
 });
+
+test('public property pilot panel only shares explicit public facts and safe visit action',()=>{
+ const V=require('../lib/showcase-voice.cjs');
+ const snapshot=M.prepareSnapshot(property,profile,{},assets,{voiceEnabled:true,showPrice:false,showEmail:true});
+ const plain=V.panel(snapshot,{status:'Disponible',bookingUrl:'https://one.trazo.digital/api/visit-booking?token='+p});
+ assert.match(plain,/¡Hola! Estoy aquí/);assert.match(plain,/Reservar visita/);assert.ok(!plain.includes('ElevenLabsClient'));assert.ok(!plain.includes('unpkg.com'));
+ const preview=V.panel(snapshot,{preview:true});assert.ok(!preview.includes('unpkg.com'));
+ const live=V.panel(snapshot,{voiceLive:true,bookingUrl:'https://one.trazo.digital/api/visit-booking?token='+p,status:'Disponible'});
+ assert.match(live,/data-booking="sí"/);assert.match(live,/one-floating-voice/);assert.ok(live.includes('agent_1001macewzjjf568n0s6dcyz0b6n'));assert.ok(!V.facts(snapshot,'Disponible').includes(profile.business_email));assert.ok(!V.facts(snapshot,'Disponible').includes(property.address));assert.ok(!V.facts(snapshot,'Disponible').includes('500000'));
+ assert.ok(!V.panel(snapshot,{voiceLive:true,bookingUrl:'https://evil.example/visit'}).includes('evil.example'));
+ assert.ok(V.csp("default-src 'none'").includes('livekit.rtc.elevenlabs.io'));
+});
+test('existing owner landings show hand automatically without replacing published snapshot, voice only in owner pilot',async t=>{
+ const old=process.env.ONE_DEMO_CALENDAR_UID,oldKey=process.env.SUPABASE_SHOWCASE_SERVICE_KEY;process.env.ONE_DEMO_CALENDAR_UID=a;process.env.SUPABASE_SHOWCASE_SERVICE_KEY='sb_secret_fixture';
+ t.after(()=>{old===undefined?delete process.env.ONE_DEMO_CALENDAR_UID:process.env.ONE_DEMO_CALENDAR_UID=old;oldKey===undefined?delete process.env.SUPABASE_SHOWCASE_SERVICE_KEY:process.env.SUPABASE_SHOWCASE_SERVICE_KEY=oldKey});
+ const snapshot=M.prepareSnapshot(property,profile,{},assets,{showEmail:true});delete snapshot.voiceEnabled;
+ const prev={property_id:p,user_id:a,published_snapshot:snapshot};const {writes}=mock(t,{existing:prev}),req={method:'GET',headers:{},query:{showcase:'view',slug:'inmueble-4e8d65602b2d491d8cfd545145d6fa9b'}};
+ let x=response();await handler(req,x);assert.equal(x.code,200);assert.match(x.body,/¡Hola! Estoy aquí/);assert.ok(!x.body.includes('unpkg.com'));assert.equal(writes.length,0);
+ x=response();await handler({...req,query:{...req.query,prueba:'voz'}},x);assert.equal(x.code,200);assert.ok(x.body.includes('agent_1001macewzjjf568n0s6dcyz0b6n'));assert.match(x.headers['Permissions-Policy'],/microphone/);assert.equal(writes.length,0);
+});
