@@ -185,3 +185,20 @@ test('the same published image can also stay in the gallery without a duplicate 
  assert.equal(missing.code,400);
  assert.equal(writes.length,1);
 });
+
+test('read restores a saved draft and the same published URL after reopening',async t=>{
+ const slug='inmueble-4e8d65602b2d491d8cfd545145d6fa9b';
+ const existing={slug,draft:{title:'Landing persistente',photoIds:[f],showPrice:true},published_at:'2026-12-20T12:00:00Z'};
+ const {writes}=mock(t,{existing});const req={method:'POST',headers:{authorization:'Bearer fixture'},query:{showcase:'manage'},body:{action:'read',propertyId:p}};
+ const r=response();await handler(req,r);assert.equal(r.code,200);assert.equal(r.body.hasDraft,true);assert.equal(r.body.draft.title,'Landing persistente');assert.equal(r.body.draft.showPrice,true);assert.equal(r.body.url,'https://one.trazo.digital/inmueble/'+slug);assert.equal(writes.length,0);
+});
+test('new property is not marked saved until a draft is persisted',async t=>{
+ const {writes}=mock(t);const req={method:'POST',headers:{authorization:'Bearer fixture'},query:{showcase:'manage'}};
+ let r=response();await handler({...req,body:{action:'read',propertyId:p}},r);assert.equal(r.body.hasDraft,false);assert.equal(r.body.url,null);
+ r=response();await handler({...req,body:{action:'save',propertyId:p,options:{title:'Nuevo borrador'}}},r);assert.equal(r.code,200);assert.equal(r.body.url,null);assert.equal(writes[0].draft.title,'Nuevo borrador');assert.equal(writes[0].published_snapshot,undefined);
+});
+test('portfolio metadata opens only published active properties and preserves a draft',()=>{
+ const {fromRows,publicUrl,isLink}=require('../lib/showcase-list.cjs');
+ const slug='inmueble-4e8d65602b2d491d8cfd545145d6fa9b',items=fromRows([{property_id:p,slug,published_at:'2026-12-20'},{property_id:f,slug,published_at:null},{property_id:b,slug:'https://evil.example'}]);
+ assert.equal(publicUrl(items[p],'Disponible'),'https://one.trazo.digital/inmueble/'+slug);assert.equal(publicUrl(items[p],'Reservado'),'https://one.trazo.digital/inmueble/'+slug);assert.equal(publicUrl(items[p],'Vendido'),null);assert.equal(publicUrl(items[f],'Disponible'),null);assert.equal(items[f].saved,true);assert.equal(items[b],undefined);assert.equal(isLink('https://one.trazo.digital/inmueble/'+slug+'/extra'),false);
+});
