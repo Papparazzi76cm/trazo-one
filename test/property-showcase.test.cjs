@@ -214,11 +214,11 @@ test('public property pilot panel only shares explicit public facts and safe vis
  assert.ok(!V.panel(snapshot,{voiceLive:true,bookingUrl:'https://evil.example/visit'}).includes('evil.example'));
  assert.ok(V.csp("default-src 'none'").includes('livekit.rtc.elevenlabs.io'));
 });
-test('existing owner landings show hand automatically without replacing published snapshot, voice only in owner pilot',async t=>{
+test('existing owner landings show the voice hand directly and other accounts stay out of the pilot',async t=>{
  const old=process.env.ONE_DEMO_CALENDAR_UID,oldKey=process.env.SUPABASE_SHOWCASE_SERVICE_KEY;process.env.ONE_DEMO_CALENDAR_UID=a;process.env.SUPABASE_SHOWCASE_SERVICE_KEY='sb_secret_fixture';
  t.after(()=>{old===undefined?delete process.env.ONE_DEMO_CALENDAR_UID:process.env.ONE_DEMO_CALENDAR_UID=old;oldKey===undefined?delete process.env.SUPABASE_SHOWCASE_SERVICE_KEY:process.env.SUPABASE_SHOWCASE_SERVICE_KEY=oldKey});
  const snapshot=M.prepareSnapshot(property,profile,{},assets,{showEmail:true});delete snapshot.voiceEnabled;
  const prev={property_id:p,user_id:a,published_snapshot:snapshot};const {writes}=mock(t,{existing:prev}),req={method:'GET',headers:{},query:{showcase:'view',slug:'inmueble-4e8d65602b2d491d8cfd545145d6fa9b'}};
- let x=response();await handler(req,x);assert.equal(x.code,200);assert.match(x.body,/¡Hola! Estoy aquí/);assert.ok(!x.body.includes('unpkg.com'));assert.equal(writes.length,0);
- x=response();await handler({...req,query:{...req.query,prueba:'voz'}},x);assert.equal(x.code,200);assert.ok(x.body.includes('agent_1001macewzjjf568n0s6dcyz0b6n'));assert.match(x.headers['Permissions-Policy'],/microphone/);assert.equal(writes.length,0);
+ let x=response();await handler(req,x);assert.equal(x.code,200);assert.match(x.body,/¡Hola! Estoy aquí/);assert.ok(x.body.includes('unpkg.com'));assert.equal(writes.length,0);
+ x=response();await handler({...req,query:{...req.query,prueba:'voz'}},x);assert.equal(x.code,200);assert.ok(x.body.includes('agent_1001macewzjjf568n0s6dcyz0b6n'));assert.match(x.headers['Permissions-Policy'],/microphone/);assert.equal(writes.length,0);process.env.ONE_DEMO_CALENDAR_UID=b; x=response();await handler(req,x);assert.equal(x.code,200);assert.ok(!x.body.includes('unpkg.com'));assert.equal(writes.length,0);
 });
