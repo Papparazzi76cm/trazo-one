@@ -18,14 +18,54 @@ function html(res,title,body,status=200){res.setHeader('Content-Type','text/html
 const localParts=d=>Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:ZONE,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(d).filter(x=>x.type!=='literal').map(x=>[x.type,x.value]));
 function localDate(d){const p=localParts(d);return p.year+'-'+p.month+'-'+p.day}
 function instant(day,h){const target=Date.parse(day+'T00:00:00Z')+h*3600000,p=localParts(new Date(target)),represented=Date.parse(p.year+'-'+p.month+'-'+p.day+'T'+p.hour+':'+p.minute+':00Z');return target+(target-represented)}
+const demoCalendar='carlos.mariscal.c76@gmail.com';
+const demoPath='calendars/'+encodeURIComponent(demoCalendar)+'/events?maxResults=1&fields=accessRole';
+const demoCookie='__Host-one_demo_oauth';
+function demoCookieSet(res,value,age){res.setHeader('Set-Cookie',demoCookie+'='+value+'; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age='+age)}
+function demoState(req){try{const raw=(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(demoCookie+'='))?.split('=')[1];return raw?open(raw,'demo-calendar-state'):null}catch{return null}}
+async function demoAccess(){
+ const row=await one('one_demo_calendar_connection?id=eq.commercial');
+ if(!row)return access(process.env.ONE_DEMO_CALENDAR_UID);
+ const r=await token({grant_type:'refresh_token',refresh_token:open(row.encrypted_refresh,'one-commercial-calendar').refresh});
+ if(!r.access_token)throw Error('Calendario no disponible');return r.access_token;
+}
+async function demoWritable(t){const r=await google(demoPath,t);return ['owner','writer'].includes(r?.accessRole)}
+async function demoAdmin(req){
+ const u=await user(req);
+ return u?.email_confirmed_at&&['info@trazo.digital','mariscalimagen@gmail.com'].includes(String(u.email||'').toLowerCase());
+}
+async function demoAuthorize(req,res,action,current,redirect){
+ if(req.method!=='POST'||req.headers.origin!==ORIGIN||current!==ORIGIN||!await demoAdmin(req))return res.status(403).json({error:'Solo la cuenta administradora puede conectar este calendario.'});
+ if(!cfg())return res.status(503).json({error:'Configuración de Google pendiente.'});
+ if(action==='demo-calendar-status'){
+  let connected=false;try{connected=await demoWritable(await demoAccess())}catch{}
+  return res.json({connected,calendar:demoCalendar});
+ }
+ const nonce=crypto.randomBytes(24).toString('hex'),verifier=crypto.randomBytes(32).toString('base64url');
+ demoCookieSet(res,seal({nonce,verifier,exp:Date.now()+600000},'demo-calendar-state'),600);
+ const q=new URLSearchParams({client_id:process.env.GOOGLE_CALENDAR_CLIENT_ID.trim(),redirect_uri:redirect,response_type:'code',scope:'https://www.googleapis.com/auth/calendar.events',access_type:'offline',prompt:'consent',login_hint:demoCalendar,state:nonce,code_challenge:crypto.createHash('sha256').update(verifier).digest('base64url'),code_challenge_method:'S256'});
+ return res.json({url:'https://accounts.google.com/o/oauth2/v2/auth?'+q});
+}
+async function demoCallback(req,res,state,redirect){
+ demoCookieSet(res,'',0);
+ try{
+  if(req.method!=='GET'||state.exp<Date.now()||req.query.error||!req.query.code)throw Error('Autorización no completada');
+  const r=await token({grant_type:'authorization_code',code:req.query.code,redirect_uri:redirect,code_verifier:state.verifier});
+  if(!r.refresh_token||!r.access_token||!await demoWritable(r.access_token))throw Error('Calendario no autorizado');
+  await db('one_demo_calendar_connection?on_conflict=id','POST',{id:'commercial',encrypted_refresh:seal({refresh:r.refresh_token},'one-commercial-calendar'),updated_at:new Date().toISOString()},'resolution=merge-duplicates,return=minimal');
+  return html(res,'Calendario comercial conectado','<p>El calendario aprobado permite crear las demostraciones de ONE. Tus reservas inmobiliarias no han cambiado.</p><a href="'+ORIGIN+'/?demo-calendar=1">Volver a ONE</a>');
+ }catch(e){return html(res,'No se pudo autorizar el calendario comercial','<p>Elige tu cuenta de Google Calendar '+esc(demoCalendar)+' y vuelve a autorizar. No se modificó la conexión de visitas.</p><a href="'+ORIGIN+'/?demo-calendar=1">Volver a ONE</a>',400)}
+}
 async function context(link){const l=await one('visit_booking_links?token=eq.'+link);if(!l)throw Error('Enlace no disponible');const [s,p]=await Promise.all([one('visit_booking_settings?user_id=eq.'+l.user_id),one('properties?user_id=eq.'+l.user_id+'&id=eq.'+l.property_id+'&select=id,title,status')]);if(!s?.enabled||p?.status!=='Disponible')throw Error('Reservas no disponibles');return {l,s,p}}
 async function busyEvents(t,from,to){let rows=[],next;do{const q=new URLSearchParams({timeMin:new Date(from).toISOString(),timeMax:new Date(to).toISOString(),singleEvents:'true',timeZone:ZONE,maxResults:'2500',showDeleted:'false',...(next?{pageToken:next}:{})});const r=await google('calendars/primary/events?'+q,t);rows.push(...(r.items||[]));next=r.nextPageToken;if(rows.length>10000)throw Error('Demasiados eventos')}while(next);return rows.filter(e=>e.status!=='cancelled'&&e.transparency!=='transparent').map(e=>({start:e.start?.dateTime?Date.parse(e.start.dateTime):instant(e.start.date,0),end:e.end?.dateTime?Date.parse(e.end.dateTime):instant(e.end.date,0),property:e.extendedProperties?.private?.trazo_property||null}))}
 function available(start,end,events,property,travel){return !events.some(e=>{const gap=e.property&&e.property!==property?travel*60000:0;return e.start<end+gap&&e.end>start-gap})}
 async function slots(c,t,day){if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||day<localDate(new Date())||day>localDate(new Date(Date.now()+30*86400000)))return [];const dow=new Date(day+'T12:00:00Z').getUTCDay();if(!dow)return [];const begin=dow===6?c.s.saturday_start:c.s.weekday_start,end=dow===6?c.s.saturday_end:c.s.weekday_end;const from=instant(day,begin),to=instant(day,end),duration=c.s.duration_minutes*60000,buffer=c.s.travel_minutes*60000;const events=await busyEvents(t,from-buffer,to+buffer);const r=await db('visit_booking_requests?user_id=eq.'+c.l.user_id+'&status=in.(pending,confirmed,uncertain)&starts_at=lt.'+encodeURIComponent(new Date(to+buffer).toISOString())+'&ends_at=gt.'+encodeURIComponent(new Date(from-buffer).toISOString())+'&select=starts_at,ends_at,property_id');events.push(...r.map(x=>({start:Date.parse(x.starts_at),end:Date.parse(x.ends_at),property:x.property_id})));const out=[];for(let start=from;start+duration<=to;start+=3600000)if(start>=Date.now()+3600000&&available(start,start+duration,events,c.p.id,c.s.travel_minutes))out.push(start);return out}
 module.exports=async(req,res)=>{const host=String(req.headers.host||'').toLowerCase();const current=host==='one.trazo.digital'?ORIGIN:LEGACY;const redirect=current+'/api/visit-booking?action=callback';res.setHeader('Cache-Control','no-store');res.setHeader('Referrer-Policy','no-referrer');res.setHeader('X-Robots-Tag','noindex,nofollow');const body=typeof req.body==='string'?Object.fromEntries(new URLSearchParams(req.body)):Buffer.isBuffer(req.body)?Object.fromEntries(new URLSearchParams(req.body.toString('utf8'))):req.body||{};const action=String(req.query?.action||body.action||''),link=String(req.query?.token||body.token||'');
 try{
-if(action==='demo-pilot')return await require('../lib/one-demo-booking.cjs').handle(req,res,typeof req.body==='string'?JSON.parse(req.body):Buffer.isBuffer(req.body)?JSON.parse(req.body.toString('utf8')):req.body||{},{access,google,instant,cfg});
+if(action==='demo-pilot')return await require('../lib/one-demo-booking.cjs').handle(req,res,typeof req.body==='string'?JSON.parse(req.body):Buffer.isBuffer(req.body)?JSON.parse(req.body.toString('utf8')):req.body||{},{access:demoAccess,google,instant,cfg});
+if(['demo-calendar-status','demo-calendar-connect'].includes(action))return await demoAuthorize(req,res,action,current,redirect);
 if(action==='callback'){
+const dstate=demoState(req);if(dstate&&dstate.nonce===req.query.state)return await demoCallback(req,res,dstate,redirect);
 let stage='config';
 try{
 if(req.method!=='GET'||!cfg())throw Error('Configuración no disponible');
@@ -53,4 +93,4 @@ const end=ms+c.s.duration_minutes*60000,mark=(status,extra={})=>db('visit_bookin
 let event;try{const events=await busyEvents(t,ms-c.s.travel_minutes*60000,end+c.s.travel_minutes*60000);if(!available(ms,end,events,c.p.id,c.s.travel_minutes)){await mark('failed');return html(res,'Horario ocupado','<p>Selecciona otra hora.</p>',409)}event=await google('calendars/primary/events?sendUpdates=all',t,'POST',{id:rid.replace(/-/g,''),summary:'Visita · '+c.p.title,description:'Cliente: '+name+'\nTeléfono: '+phone,start:{dateTime:new Date(ms).toISOString(),timeZone:ZONE},end:{dateTime:new Date(end).toISOString(),timeZone:ZONE},attendees:[{email}],visibility:'private',extendedProperties:{private:{trazo_property:c.p.id,trazo_booking:rid}}});if(!event?.id)throw Error('No confirmado');await mark('confirmed',{google_event_id:event.id})}catch{await mark('uncertain').catch(()=>{});return html(res,'Reserva por verificar','<p>El resultado no se pudo confirmar. Contacta con tu asesor antes de volver a reservar.</p>',502)}
 try{await db('rpc/sync_confirmed_visit_booking','POST',{p_id:rid})}catch{console.error('visit booking CRM sync failed',rid)}
 return html(res,'Visita confirmada','<p>'+esc(c.p.title)+'</p><p>'+esc(new Intl.DateTimeFormat('es-PY',{timeZone:ZONE,dateStyle:'full',timeStyle:'short'}).format(ms))+'</p><p>Se ha solicitado el envío de una invitación de Google Calendar a tu correo.</p>');
-}catch(e){if(['status','connect','link','disconnect'].includes(action))return res.status(503).json({error:'No se pudo consultar o autorizar Google Calendar.'});return html(res,'Reservas no disponibles','<p>Contacta directamente con tu asesor. No se muestran horarios sin verificar.</p>',503)}};
+}catch(e){if(['status','connect','link','disconnect','demo-calendar-status','demo-calendar-connect'].includes(action))return res.status(503).json({error:'No se pudo consultar o autorizar Google Calendar.'});return html(res,'Reservas no disponibles','<p>Contacta directamente con tu asesor. No se muestran horarios sin verificar.</p>',503)}};

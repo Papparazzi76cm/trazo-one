@@ -1,5 +1,5 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {Platform,StyleSheet,Text,TextInput,TouchableOpacity,View} from 'react-native';
+import {Platform,Linking,StyleSheet,Text,TextInput,TouchableOpacity,View} from 'react-native';
 import {request} from './cloud';
 import {csvRows,formatColumns} from './connections/csv.mjs';
 
@@ -8,6 +8,18 @@ const statusText={new:'Listo',duplicate:'Duplicado (se omite)',title:'Revisa el 
 const formatName={contact:'Clientes',property:'Inmuebles'};
 
 export default function Connections({session,onReload,onBack}) {
+ const [demoInfo,setDemoInfo]=useState(null),[demoBusy,setDemoBusy]=useState(false),[demoNotice,setDemoNotice]=useState('');
+ const isDemoOwner=['info@trazo.digital','mariscalimagen@gmail.com'].includes(String(session.user.email||'').toLowerCase());
+ async function demoCall(action){
+  setDemoBusy(true);setDemoNotice('');
+  try{
+   const r=await fetch('https://one.trazo.digital/api/visit-booking?action='+action,{method:'POST',headers:{Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},body:'{}'});
+   const j=await r.json();if(!r.ok)throw Error(j.error||'No se pudo conectar el calendario.');
+   if(j.url){if(Platform.OS==='web')window.location.assign(j.url);else Linking.openURL(j.url);}
+   else setDemoInfo(j);
+  }catch(e){setDemoNotice(e.message||'No se pudo conectar el calendario.');}finally{setDemoBusy(false);}
+ }
+ useEffect(()=>{if(isDemoOwner)demoCall('demo-calendar-status')},[session.user.id]);
  const [requests,setRequests]=useState([]),[scopes,setScopes]=useState({}),[inbox,setInbox]=useState([]),[outbox,setOutbox]=useState([]);
  const [provider,setProvider]=useState('executive'),[office,setOffice]=useState(''),[remove,setRemove]=useState(null),[activity,setActivity]=useState(null);
  const [mode,setMode]=useState('agency'),[kind,setKind]=useState('contact'),[contents,setContents]=useState(''),[review,setReview]=useState(null),[selection,setSelection]=useState({});
@@ -39,6 +51,7 @@ export default function Connections({session,onReload,onBack}) {
  const selectedCount=Object.values(selection).filter(Boolean).length;
  return <View style={s.base}>
   <View style={s.row}>{btn('Volver a Más',onBack)}{btn('CRM de agencia',()=>setMode('agency'),mode==='agency')}{btn('Importar CSV',()=>setMode('csv'),mode==='csv')}</View>
+  {isDemoOwner&&<View style={s.card}><Text style={s.title}>Calendario comercial de ONE · Google Meet</Text><Text style={s.copy}>Conecta el calendario de demostraciones del equipo comercial. Es una conexión independiente de tus reservas de visitas.</Text><Text style={s.copy}>{demoInfo?.connected?'✓ Calendario comercial conectado':'Pendiente de autorizar: carlos.mariscal.c76@gmail.com'}</Text><TouchableOpacity accessibilityRole="button" disabled={demoBusy} onPress={()=>demoCall('demo-calendar-connect')} style={[s.button,s.primary,demoBusy&&s.disabled]}><Text style={s.btn}>{demoInfo?.connected?'Volver a autorizar Google':'Conectar calendario comercial'}</Text></TouchableOpacity>{btn('Comprobar conexión',()=>demoCall('demo-calendar-status'),false,demoBusy)}{!!demoNotice&&<Text style={s.feedback}>{demoNotice}</Text>}</View>}
   {!!notice&&<Text accessibilityLiveRegion="polite" style={s.feedback}>{notice}</Text>}
   {mode==='agency'?<>
    <View style={s.card}><Text style={s.title}>Solo lo que autorice tu oficina</Text>
