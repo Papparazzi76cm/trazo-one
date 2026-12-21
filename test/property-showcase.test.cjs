@@ -185,3 +185,70 @@ test('the same published image can also stay in the gallery without a duplicate 
  assert.equal(missing.code,400);
  assert.equal(writes.length,1);
 });
+
+
+test('voice is opt-in and direct URL uses only approved published fields',async t=>{
+ const key=process.env.SUPABASE_SHOWCASE_SERVICE_KEY;process.env.SUPABASE_SHOWCASE_SERVICE_KEY='sb_secret_fixture';
+ t.after(()=>key===undefined?delete process.env.SUPABASE_SHOWCASE_SERVICE_KEY:process.env.SUPABASE_SHOWCASE_SERVICE_KEY=key);
+ const V=require('../lib/showcase-voice.cjs'),slug='inmueble-4e8d65602b2d491d8cfd545145d6fa9b';
+ const disabled=M.prepareSnapshot(property,profile,{},assets,{});
+ assert.equal(disabled.voiceEnabled,false);
+ const row={property_id:p,user_id:a,slug,published_at:'2026-12-01',published_snapshot:disabled};
+ const {writes}=mock(t,{existing:row});
+ const req={method:'GET',headers:{},query:{showcase:'voice',slug}};
+ let r=response();await handler(req,r);assert.equal(r.code,404);
+ const snap=M.prepareSnapshot(property,profile,{},assets,{voiceEnabled:true,showEmail:true});
+ const payload=JSON.parse(V.facts(snap,'Disponible'));
+ assert.equal(payload.precio_publicado,'No publicado');
+ for(const secret of [property.address,property.owner_id,profile.business_email,profile.phone,assets[1].path,'NO MOSTRAR'])assert.ok(!JSON.stringify(payload).includes(secret));
+ assert.ok(!render(snap,{},{preview:true}).includes('elevenlabs/client'));
+ row.published_snapshot=snap;
+ r=response();await handler(req,r);assert.equal(r.code,200);
+ assert.match(r.body,/Hablar ahora/);
+ assert.ok(r.body.indexOf('id="asistente"')<r.body.indexOf('class="hero'));
+ assert.ok(r.body.includes('Prefiero escribir'));
+ assert.match(r.headers['Content-Security-Policy'],/script-src 'sha256-/);
+ assert.match(r.headers['Content-Security-Policy'],/wss:\/\/api\.us\.elevenlabs\.io/);
+ assert.equal(r.headers['Permissions-Policy'],'microphone=(self), camera=()');
+ assert.equal(writes.length,0);
+ assert.ok(!r.body.includes(property.address));
+ const hash=require('node:crypto').createHash('sha256').update(V.script).digest('base64');
+ assert.ok(r.headers['Content-Security-Policy'].includes('sha256-'+hash));
+ row.published_snapshot=disabled;r=response();await handler(req,r);assert.equal(r.code,404);
+ r=response();await handler({...req,query:{showcase:'view',slug}},r);assert.equal(r.code,200);assert.ok(!r.body.includes('elevenlabs'));assert.ok(!r.headers['Content-Security-Policy'].includes('elevenlabs'));
+});
+
+test('public voice feature cannot be activated without contact and cannot leak a draft',async t=>{
+ const {writes}=mock(t,{existing:{draft:{voiceEnabled:true},slug:'inmueble-4e8d65602b2d491d8cfd545145d6fa9b',published_at:'2026-12-01',published_snapshot:{voiceEnabled:false}}});
+ const req={method:'POST',headers:{authorization:'Bearer fixture'},query:{showcase:'manage'}};
+ let r=response();await handler({...req,body:{action:'read',propertyId:p}},r);assert.equal(r.body.voiceUrl,null);
+ r=response();await handler({...req,body:{action:'publish',propertyId:p,confirm:true,options:{voiceEnabled:true}}},r);assert.equal(r.code,400);
+ assert.equal(writes.length,0);
+ r=response();await handler({...req,body:{action:'publish',propertyId:p,confirm:true,options:{voiceEnabled:true,showEmail:true}}},r);assert.equal(r.code,200);
+ assert.match(r.body.voiceUrl,/\/asistente$/);assert.equal(writes[0].published_snapshot.voiceEnabled,true);
+});
+
+test('voice route is available in deploy routing before SPA and escaping is retained',()=>{
+ const routes=require('../vercel.json').routes;
+ const path='/inmueble/inmueble-4e8d65602b2d491d8cfd545145d6fa9b/asistente';
+ assert.match(routes.find(x=>new RegExp(x.src).test(path)).dest,/showcase=voice/);
+ const snap=M.publicView({voiceEnabled:true,title:'"><script>evil()</script>',brand:{}},a,p);
+ const html=render(snap,{},{directVoice:true});
+ assert.doesNotMatch(html,/<script>evil\(\)<\/script>/);
+ assert.match(html,/&lt;script&gt;evil\(\)&lt;\/script&gt;/);
+});
+
+test('floating greeting starts voice directly and welcome is based on this public snapshot',()=>{
+ const V=require('../lib/showcase-voice.cjs');
+ const snap=M.prepareSnapshot(property,profile,{},assets,{voiceEnabled:true,showEmail:true});
+ const html=render(snap,{},{directVoice:true,status:'Disponible'});
+ assert.match(html,/one-floating-voice[^>]+aria-label="Iniciar conversación de voz sobre este inmueble"/);
+ assert.match(html,/¡Hola! Estoy aquí/);
+ const intro=V.intro(snap,'Disponible');
+ assert.ok(intro.includes('3 dormitorios'));
+ assert.ok(intro.includes('Asunción'));
+ assert.ok(!intro.includes(property.address));
+ assert.match(V.script,/floating.addEventListener\('click',\(\)=>\{[^\n]+start\(true\)/);
+ assert.match(V.script,/property_intro:el\('asistente'\).dataset.intro/);
+ assert.match(V.script,/connectionType:useVoice\?'webrtc':'websocket'/);
+});
